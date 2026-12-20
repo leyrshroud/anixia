@@ -53,14 +53,17 @@ struct EpisodesView: View {
         VStack(spacing: 0) {
             header
 
-            switch step {
-            case .voiceovers:
-                voiceoversStep
-            case .sources:
-                sourcesStep
-            case .episodes:
-                episodesStep
+            Group {
+                switch step {
+                case .voiceovers:
+                    voiceoversStep
+                case .sources:
+                    sourcesStep
+                case .episodes:
+                    episodesStep
+                }
             }
+            .anixReadableWidth()
         }
         .background(AnixColors.background.ignoresSafeArea())
         .onAppear {

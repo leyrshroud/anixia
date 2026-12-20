@@ -97,6 +97,7 @@ private struct ReleaseDetailScreen: View {
                         }
                         .padding(.top, 16)
                         .padding(.bottom, 40)
+                        .anixReadableWidth()
                     }
                 }
                 .ignoresSafeArea(edges: .top)

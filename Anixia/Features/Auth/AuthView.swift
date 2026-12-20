@@ -88,6 +88,7 @@ struct AuthView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 32)
+                .anixReadableWidth(560)
                 .animation(.easeInOut(duration: 0.2), value: mode)
                 .animation(.easeInOut(duration: 0.2), value: errorMessage)
                 .animation(.easeInOut(duration: 0.2), value: infoMessage)

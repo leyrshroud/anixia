@@ -130,6 +130,7 @@ struct CommentsView: View {
                     content
                 }
                 .padding(.bottom, 16)
+                .anixReadableWidth()
             }
             .scrollDismissesKeyboard(.interactively)
             .refreshable {

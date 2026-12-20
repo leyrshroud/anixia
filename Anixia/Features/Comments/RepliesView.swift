@@ -202,6 +202,7 @@ struct RepliesView: View {
                     repliesContent
                 }
                 .padding(.bottom, 16)
+                .anixReadableWidth()
             }
             .scrollDismissesKeyboard(.interactively)
             .refreshable {

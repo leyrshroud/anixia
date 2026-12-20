@@ -524,6 +524,7 @@ struct FeedArticleView: View {
                 }
                 .padding(.horizontal, AnixLayout.horizontalPadding)
                 .padding(.vertical, 14)
+                .anixReadableWidth()
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)

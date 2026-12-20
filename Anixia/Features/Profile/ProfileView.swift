@@ -145,13 +145,16 @@ struct ProfileView: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         heroHeader(profile)
-                        identityBlock(profile)
-                        actionsRow(profile)
-                            .padding(.top, 16)
-                            .padding(.horizontal, AnixLayout.horizontalPadding)
-                        noticesSection(profile)
-                        showcaseBand(profile)
-                            .padding(.top, 16)
+                        VStack(spacing: 0) {
+                            identityBlock(profile)
+                            actionsRow(profile)
+                                .padding(.top, 16)
+                                .padding(.horizontal, AnixLayout.horizontalPadding)
+                            noticesSection(profile)
+                            showcaseBand(profile)
+                                .padding(.top, 16)
+                        }
+                        .anixReadableWidth()
                     }
                     .padding(.bottom, 32)
                 }
@@ -1382,10 +1385,7 @@ struct ProfileView: View {
 
     private func collectionsTab(_ profile: Profile) -> some View {
         let list = collections.isEmpty ? profile.collectionsPreview : collections
-        let cols = [
-            GridItem(.flexible(), spacing: 12, alignment: .top),
-            GridItem(.flexible(), spacing: 12, alignment: .top),
-        ]
+        let cols = AnixLayout.collectionColumns
         return Group {
             if isLoadingTab && list.isEmpty {
                 ProgressView().tint(AnixColors.indicatorLabel).frame(maxWidth: .infinity).padding(.vertical, 32)

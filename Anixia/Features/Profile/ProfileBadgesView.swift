@@ -358,7 +358,8 @@ struct ProfileBadgesSheet: View {
     @State private var toast: String?
     @State private var didOpenInitial = false
 
-    private let cols = Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 4)
+    /// 4 badges per row on a portrait iPhone; more when the screen is wider (landscape, iPad).
+    private let cols = [GridItem(.adaptive(minimum: 76), spacing: 8, alignment: .top)]
 
     init(
         profile: Profile,

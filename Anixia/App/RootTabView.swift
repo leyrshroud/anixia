@@ -67,6 +67,7 @@ struct RootTabView: View {
                             appState.deepLinkReleaseId = progress.releaseId
                         }
                         .padding(.horizontal, 14)
+                        .frame(maxWidth: AnixLayout.floatingMaxWidth)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
 

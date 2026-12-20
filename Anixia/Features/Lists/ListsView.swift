@@ -282,10 +282,7 @@ private struct BookmarkCollectionsTabBody: View {
 
     @EnvironmentObject private var appState: AppState
 
-    private let gridColumns = [
-        GridItem(.flexible(), spacing: 12, alignment: .top),
-        GridItem(.flexible(), spacing: 12, alignment: .top),
-    ]
+    private var gridColumns: [GridItem] { AnixLayout.collectionColumns }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
