@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import AnixCore
 
-// MARK: - Friends Sheet (`fragment_profile_friends.xml`)
+// MARK: - Friends sheet
 
 struct ProfileFriendsSheet: View {
     let profileId: Int
@@ -609,7 +609,7 @@ struct ProfileFriendsSheet: View {
     }
 }
 
-// MARK: - Full Paginated Friend Requests List Sheet
+// MARK: - Friend requests sheet
 
 enum FriendRequestDirection: String, Identifiable {
     case incoming
@@ -1046,7 +1046,7 @@ struct ProfileContactsSheet: View {
             }
             isLoading = true
             if profileId == appState.currentProfile?.id {
-                // Own profile: v11 has `profile/preference/social` for this.
+                // The own profile is read from `profile/preference/social`.
                 social = try? await appState.client.mySocialPages()
             } else {
                 social = try? await appState.client.profileSocial(profileId: profileId)

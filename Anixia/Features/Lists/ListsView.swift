@@ -1,9 +1,8 @@
 import SwiftUI
 import AnixCore
 
-/// «Закладки»: shared header, official floating tabs bar (`Коллекции | История | Избранное | Смотрю | ...`),
-/// collections tab (`item_bookmarks_collections_actions.xml`) and release lists with the official
-/// `N всего | По добавлению ⌄ | 🔀` toolbar row (`item_extra_bookmarks.xml`).
+/// «Закладки»: shared header, floating tabs bar, the collections tab and release lists
+/// with a `N всего | По добавлению ⌄ | 🔀` toolbar row.
 struct ListsView: View {
     let reselectSignal: Int
 
@@ -121,7 +120,7 @@ struct ListsView: View {
     }
 }
 
-// MARK: - Release List Tab Body (`item_extra_bookmarks.xml` + 3-column grid)
+// MARK: - Release list tab body
 
 private struct BookmarkListTabBody: View {
     let tab: BookmarkTab
@@ -138,7 +137,6 @@ private struct BookmarkListTabBody: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            // Official `item_extra_bookmarks.xml` row: `1 всего   [≡ По добавлению ⌄] [🔀]`
             HStack(spacing: 8) {
                 Text("\(displayedTotal) всего")
                     .font(.system(size: 14, weight: .medium))
@@ -271,7 +269,7 @@ private struct BookmarkListTabBody: View {
     }
 }
 
-// MARK: - Collections Tab Body (`item_bookmarks_collections_actions.xml`)
+// MARK: - Collections tab body
 
 private struct BookmarkCollectionsTabBody: View {
     @ObservedObject var viewModel: ListsViewModel
@@ -286,7 +284,6 @@ private struct BookmarkCollectionsTabBody: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            // Top actions row (`Все коллекции ›` | `+ Создать`)
             HStack(spacing: 8) {
                 Button {
                     Haptics.tap()

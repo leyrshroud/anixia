@@ -147,7 +147,7 @@ public enum WatchTimeFormat: String, CaseIterable, Codable, Sendable, Identifiab
     }
 }
 
-/// «Вид отображения релизов» (`view_type_preferences`): how release lists are laid out
+/// «Вид отображения релизов»: how release lists are laid out
 /// on Home, «Моя вкладка», bookmarks, profile lists, collections and search.
 public enum ReleaseViewType: Int, CaseIterable, Codable, Sendable, Identifiable {
     /// «Списком»: rows with a poster, title, episodes · rating and a description.

@@ -289,7 +289,7 @@ public actor AnixClient {
 
     // MARK: - Config
 
-    /// Version code of Anixart 11.1, sent to `config/*` like the Android app does.
+    /// Anixart 11.1 version code; the `config/*` endpoints expect it.
     public static let configVersionCode = "26122006"
 
     public func configToggles() async throws -> ConfigTogglesResponse {
@@ -304,7 +304,7 @@ public actor AnixClient {
         )
     }
 
-    /// API addresses and the «use mirrors in this network» advice (`ConfigNetFetcher`).
+    /// API addresses and the «use mirrors in this network» advice.
     public func configUrls() async throws -> ConfigUrlsResponse {
         try await sendRequest(
             path: "/config/urls",
@@ -810,7 +810,7 @@ public actor AnixClient {
         )
     }
 
-    /// The signed-in user's own social links (`GET profile/preference/social`, Anixart v11).
+    /// The signed-in user's own social links (`GET profile/preference/social`).
     /// `profile/preference/my` does not carry them.
     public func mySocialPages() async throws -> ProfileSocialResponse {
         try await sendRequest(
@@ -1732,11 +1732,10 @@ public actor AnixClient {
         )
     }
 
-    /// Returns all channels where the authenticated user is Creator (permission 2) or Administrator (permission 1).
-    /// «Мои каналы» exactly as Anixart v11 (`OwnChannelsPresenter`) asks for them: one
-    /// `channel/all` request with `permission: 1` (admin or creator), `isBlog: false` and
-    /// `sort: 1`. The personal blog is not a managed channel — without `isBlog: false` the
-    /// server returns it too, and channel tools (publish, delete) then fail on it.
+    /// «Мои каналы»: channels the authenticated user created or administers, via `channel/all`
+    /// with `permission: 1` (admin or creator), `isBlog: false` and `sort: 1`. Without
+    /// `isBlog: false` the server also returns the personal blog, and channel tools
+    /// (publish, delete) fail on it.
     public func managedChannels(page: Int = 0) async throws -> [FeedChannel] {
         let response: PageableResponse<FeedChannel> = try await sendRequest(
             path: "/channel/all/\(page)",

@@ -20,7 +20,7 @@ final class NotificationsViewModel: ObservableObject {
     }
 }
 
-/// Notifications sheet (`fragment_notifications.xml`).
+/// Notifications sheet.
 struct NotificationsView: View {
     @EnvironmentObject private var appState: AppState
     @Environment(\.anixNavigator) private var navigator

@@ -49,7 +49,7 @@ extension ReleaseComment {
     }
 }
 
-// MARK: - Comment row (`item_comment.xml`)
+// MARK: - Comment row
 
 /// 42pt avatar, bold login + marks + relative date, `⋮` menu, spoiler box, «Ответить»,
 /// colored vote cluster and the curved «Показать ответы (N) ›» thread link.

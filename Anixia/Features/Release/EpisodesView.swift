@@ -23,7 +23,7 @@ private enum EpisodesViewStep: Equatable {
     case episodes
 }
 
-/// Official Anixart v11 3-step selector (`Выберите вариант` -> `Источник` -> `Серии`, screenshot #4).
+/// Three-step selector: «Выберите вариант» → «Источник» → «Серии».
 struct EpisodesView: View {
     @ObservedObject var viewModel: ReleaseDetailViewModel
     let initialStep: EpisodesEntryStep
@@ -178,12 +178,11 @@ struct EpisodesView: View {
         }
     }
 
-    // MARK: - Step 1: «Выберите вариант» (Screenshot #4)
+    // MARK: - Step 1: «Выберите вариант»
 
     private var voiceoversStep: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                // Filter pills: ✓ Все | Озвучки | Субтитры
                 HStack(spacing: 8) {
                     ForEach(VoiceoverFilter.allCases) { option in
                         let isSelected = filter == option
@@ -219,7 +218,6 @@ struct EpisodesView: View {
                 .padding(.horizontal, AnixLayout.horizontalPadding)
                 .padding(.top, 4)
 
-                // Dismissible hint box
                 if !hideHint {
                     HStack(alignment: .top, spacing: 10) {
                         Text("Напротив каждого варианта озвучки указано общее количество доступных серий. Статистика просмотров обновляется ежедневно.")
@@ -296,7 +294,6 @@ struct EpisodesView: View {
             }
         } label: {
             HStack(spacing: 14) {
-                // 48x48 rounded-square studio icon
                 Group {
                     if vo.icon.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         ZStack {
@@ -383,7 +380,7 @@ struct EpisodesView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - Step 2: Sources Selector (when voiceover has >1 sources)
+    // MARK: - Step 2: sources (when a voiceover has several)
 
     private var sourcesStep: some View {
         ScrollView {
@@ -443,7 +440,7 @@ struct EpisodesView: View {
         }
     }
 
-    // MARK: - Step 3: Episodes List (`item_episode.xml`)
+    // MARK: - Step 3: episodes
 
     private var episodesStep: some View {
         ScrollView {

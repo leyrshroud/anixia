@@ -1,7 +1,7 @@
 import Foundation
 import AnixCore
 
-/// «Альтернативное соединение» (Anixart 11): pictures go through mirror hosts when this network
+/// «Альтернативное соединение»: pictures go through mirror hosts when this network
 /// blocks the main picture servers. «Автоматически» follows the server's advice from
 /// `config/urls`, and here also switches on by itself once a picture only loads from a mirror.
 @MainActor

@@ -107,7 +107,7 @@ final class CollectionDetailViewModel: ObservableObject {
     }
 }
 
-/// Official Anixart v11 collection detail screen (`fragment_collection.xml` + `item_collection_hero.xml`).
+/// Collection detail screen.
 struct CollectionDetailView: View {
     let collectionId: Int
 
@@ -240,7 +240,7 @@ struct CollectionDetailView: View {
         .anixToast($viewModel.toast)
     }
 
-    // MARK: - Floating Top Bar (`fragment_collection.xml`)
+    // MARK: - Floating top bar
 
     private var floatingTopBar: some View {
         HStack {
@@ -268,7 +268,7 @@ struct CollectionDetailView: View {
         .padding(.top, 8)
     }
 
-    // MARK: - Hero (`item_collection_hero.xml`)
+    // MARK: - Hero
 
     private var heroSection: some View {
         ZStack(alignment: .top) {
@@ -613,7 +613,7 @@ struct CollectionDetailView: View {
         .padding(.horizontal, AnixLayout.horizontalPadding)
     }
 
-    // MARK: - Lists Breakdown Card (`item_collection_lists.xml`)
+    // MARK: - Lists breakdown card
 
     private var listsBreakdownCard: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -678,7 +678,7 @@ struct CollectionDetailView: View {
     }
 }
 
-// MARK: - More Bottom Sheet (`bottom_sheet_collection_more.xml`)
+// MARK: - More bottom sheet
 
 private struct CollectionMoreSheet: View {
     let urlString: String

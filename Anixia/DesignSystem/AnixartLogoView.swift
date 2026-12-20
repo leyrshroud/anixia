@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The official Anixart pink cat logo, drawn from the exact 512×512 vector paths of
-/// `res/drawable/logo.xml` with the linear gradients from `$logo_new__0/1/2.xml`.
+/// The Anixart pink cat logo, drawn from 512×512 vector paths with linear gradients.
 struct AnixartLogoView: View {
     var size: CGFloat = 32
 
@@ -44,7 +43,6 @@ private enum AnixartLogoGeometry {
             .init(color: Color(hex: "#26262B"), location: 1),
         ])
         return [
-            // Face (`$logo__0`)
             Layer(
                 path: SVGPathParser.parse(facePath),
                 gradient: Gradient(stops: [
@@ -55,14 +53,12 @@ private enum AnixartLogoGeometry {
                 start: CGPoint(x: 105.99, y: 69.7),
                 end: CGPoint(x: 357.11, y: 504.65)
             ),
-            // Left ear (`$logo__1`)
             Layer(
                 path: SVGPathParser.parse(leftEarPath),
                 gradient: earGradient,
                 start: CGPoint(x: 40.85, y: 12.81),
                 end: CGPoint(x: 95.78, y: 107.95)
             ),
-            // Right ear (`$logo__2`)
             Layer(
                 path: SVGPathParser.parse(rightEarPath),
                 gradient: earGradient,

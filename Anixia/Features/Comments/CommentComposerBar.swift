@@ -3,7 +3,7 @@ import UIKit
 import WebKit
 import AnixCore
 
-/// Sticky bottom comment composer matching `fragment_comments.xml` / `item_release_comment_input.xml`.
+/// Sticky bottom comment composer.
 struct CommentComposerBar: View {
     @Binding var text: String
     @Binding var isSpoiler: Bool
@@ -198,7 +198,7 @@ struct CommentComposerBar: View {
     }
 }
 
-// MARK: - Rules Sheet (`in-app/comment-rules?dark=true`)
+// MARK: - Rules sheet
 
 struct CommentRulesSheet: View {
     let url: URL

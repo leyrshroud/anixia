@@ -2,8 +2,8 @@ import Foundation
 
 // MARK: - Raw JSON
 
-/// Any JSON value, kept as-is. `config/toggles` and `config/bulletins` send bulletins as a free-form
-/// JSON array (Anixart reads it as a Jackson `JsonNode` and parses it field by field with `org.json`).
+/// Any JSON value, kept as-is. `config/toggles` and `config/bulletins` send bulletins as a
+/// free-form JSON array that is parsed field by field.
 public enum JSONValue: Codable, Hashable, Sendable {
     case null
     case bool(Bool)
@@ -124,7 +124,7 @@ private extension KeyedDecodingContainer {
 
 // MARK: - Bulletin («Объявление» on the Home screen)
 
-/// A server announcement card (`utils/domain/bulletin/Bulletin` in Anixart v11).
+/// A server announcement card.
 public struct Bulletin: Hashable, Identifiable, Sendable {
     public struct Icon: Hashable, Sendable {
         public let url: String
@@ -205,7 +205,7 @@ public struct Bulletin: Hashable, Identifiable, Sendable {
     /// Unix time, seconds.
     public let endsAt: Int64?
 
-    /// Parses one card the way `Bulletin.Companion` does; `nil` without an id or without any text.
+    /// Parses one card; `nil` without an id or without any text.
     public static func parse(_ json: JSONValue) -> Bulletin? {
         guard case .object(let o) = json else { return nil }
         let id = longValue(o["id"]) ?? 0
@@ -282,7 +282,7 @@ public struct Bulletin: Hashable, Identifiable, Sendable {
         return items.compactMap(parse)
     }
 
-    // MARK: Parsing helpers (org.json semantics)
+    // MARK: Parsing helpers
 
     private static func parseAction(_ a: [String: JSONValue]) -> Action? {
         let type = intValue(a["type"]) ?? 0
@@ -329,7 +329,7 @@ public struct Bulletin: Hashable, Identifiable, Sendable {
         return nil
     }
 
-    /// `optString`, trimmed; empty or `null` → `nil`.
+    /// The value as a string (numbers and booleans included), trimmed; empty or `null` → `nil`.
     private static func string(_ o: [String: JSONValue], _ key: String) -> String? {
         let raw: String
         switch o[key] {
@@ -382,7 +382,7 @@ public struct Bulletin: Hashable, Identifiable, Sendable {
     }
 }
 
-// MARK: - Showing and hiding (`utils/domain/bulletin/Bulletins`)
+// MARK: - Showing and hiding
 
 public enum BulletinSchedule {
     /// The one card to show: the first that has not ended and is not hidden right now.
@@ -412,7 +412,7 @@ public enum BulletinSchedule {
         return Dictionary(uniqueKeysWithValues: newest.map { ($0.key, $0.value) })
     }
 
-    /// `BULLETIN_DISMISSALS`: `id:untilMillis` pairs joined with `;`, newest id first.
+    /// Stored dismissals: `id:untilMillis` pairs joined with `;`, newest id first.
     public static func encodeDismissals(_ dismissals: [Int64: Int64]) -> String {
         dismissals.sorted { $0.key > $1.key }
             .map { "\($0.key):\($0.value)" }

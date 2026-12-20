@@ -4,7 +4,7 @@ import AVKit
 import AVFoundation
 import AnixCore
 
-/// Full-screen player in the original mobile style: blurred-poster loading veil, a flat
+/// Full-screen player: blurred-poster loading veil, a flat
 /// `--player-dim` HUD, a `40pt` touch scrubber, a text speed button and floating skip /
 /// auto-next cards. Always dark, regardless of the app theme.
 struct PlayerView: View {

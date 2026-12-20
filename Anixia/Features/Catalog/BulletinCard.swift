@@ -2,9 +2,9 @@ import SwiftUI
 import UIKit
 import AnixCore
 
-// MARK: - Colours (`BulletinModel.Colors`)
+// MARK: - Colours
 
-/// An ARGB colour with Android `ColorUtils` maths (blend, luminance).
+/// An ARGB colour with blend and luminance helpers.
 struct BulletinRGBA: Equatable {
     var a: Double
     var r: Double
@@ -22,7 +22,7 @@ struct BulletinRGBA: Equatable {
         b = Double(argb & 0xFF) / 255
     }
 
-    /// `Color.parseColor("#" + value.removePrefix("#"))`: `RRGGBB` or `AARRGGBB`.
+    /// Parses `RRGGBB` or `AARRGGBB`, with or without a leading `#`.
     static func parse(_ text: String?) -> BulletinRGBA? {
         guard var hex = text?.trimmingCharacters(in: .whitespacesAndNewlines), !hex.isEmpty else { return nil }
         if hex.hasPrefix("#") { hex.removeFirst() }
@@ -39,7 +39,7 @@ struct BulletinRGBA: Equatable {
         BulletinRGBA(a: alpha, r: r, g: g, b: b)
     }
 
-    /// `ColorUtils.blendARGB(self, other, ratio)`.
+    /// Blends every channel, alpha included, towards `other` by `ratio`.
     func blended(with other: BulletinRGBA, ratio: Double) -> BulletinRGBA {
         let inverse = 1 - ratio
         return BulletinRGBA(
@@ -50,7 +50,7 @@ struct BulletinRGBA: Equatable {
         )
     }
 
-    /// `ColorUtils.calculateLuminance`.
+    /// Relative luminance of the sRGB colour (0 black … 1 white).
     var luminance: Double {
         func linear(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
         return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
@@ -80,7 +80,7 @@ struct BulletinPalette {
     /// Text colour when the card has no title.
     var lonelyText: BulletinRGBA
 
-    // Dark theme of Anixart: colorAccent, primary / secondary text, screen and secondary backgrounds.
+    // Dark theme: accent, primary / secondary text, screen and secondary backgrounds.
     static let defaultAccent = BulletinRGBA(argb: 0xFFE8_DEF7)
     static let primaryText = BulletinRGBA(argb: 0xFFFF_FFFF)
     static let secondaryText = BulletinRGBA(argb: 0xFF9E_9E9E)
@@ -136,7 +136,7 @@ struct BulletinPalette {
     }
 }
 
-// MARK: - Card (`item_bulletin.xml`)
+// MARK: - Card
 
 /// An announcement on «Главная»: icon, title, text with links, up to two buttons, close or chevron.
 struct BulletinCard: View {
@@ -294,7 +294,7 @@ struct BulletinCard: View {
             textColor: color,
             linkColor: palette.accent.color
         )
-        // `Linkify.addLinks(WEB_URLS | EMAIL_ADDRESSES)`: bare addresses become links too.
+        // Bare web and email addresses become links too.
         let plain = String(result.characters)
         if let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) {
             let ns = plain as NSString
@@ -349,7 +349,7 @@ struct BulletinCard: View {
         var leading: CGFloat
     }
 
-    /// `BulletinModel.bind`: the first button follows `style`; the second is coloured or plain text.
+    /// The first button follows `style`; the second is coloured or plain text.
     private func buttonLook(_ button: Bulletin.Button, isFirst: Bool, palette: BulletinPalette) -> ButtonLook {
         let fill = BulletinRGBA.parseOpaque(button.colorDark)
         let textColor = BulletinRGBA.parseOpaque(button.textColorDark)
@@ -370,7 +370,7 @@ struct BulletinCard: View {
         }
     }
 
-    // MARK: Stroke (`BulletinStrokeDrawable`)
+    // MARK: Stroke
 
     @ViewBuilder
     private func strokeOverlay(shape: RoundedRectangle, palette: BulletinPalette) -> some View {

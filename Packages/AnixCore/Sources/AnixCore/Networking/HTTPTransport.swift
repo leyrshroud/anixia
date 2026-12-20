@@ -59,8 +59,8 @@ public final class URLSessionHTTPTransport: HTTPTransport, @unchecked Sendable {
     }
 
     public func send(_ request: HTTPRequest) async throws -> HTTPResponse {
-        // API answers are live data: never serve them from `URLCache` (a refreshed profile
-        // used to come back from the cache with the badge it had before).
+        // API answers are live data: never serve them from `URLCache`, or a refreshed
+        // profile can come back with stale fields such as its badge.
         var urlRequest = URLRequest(
             url: request.url,
             cachePolicy: .reloadIgnoringLocalCacheData,

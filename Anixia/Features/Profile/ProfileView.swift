@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import AnixCore
 
-// MARK: - Showcase Tabs
+// MARK: - Showcase tabs
 
 private enum ProfileShowcaseTab: String, CaseIterable, Identifiable, Hashable {
     case statistics
@@ -52,7 +52,7 @@ private enum ProfileShowcaseTab: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
-// MARK: - Official Anixart v11 Profile Screen (`fragment_profile.xml`)
+// MARK: - Profile screen
 
 struct ProfileView: View {
     let profileId: Int?
@@ -373,7 +373,7 @@ struct ProfileView: View {
         .anixToast($toast)
     }
 
-    // MARK: - Top Floating Controls
+    // MARK: - Top floating controls
 
     private var floatingTopBar: some View {
         HStack {
@@ -401,7 +401,7 @@ struct ProfileView: View {
         .padding(.top, 8)
     }
 
-    // MARK: - Cover + Curved Sheet + Animated Avatar (`item_profile_header.xml`)
+    // MARK: - Cover, curved sheet and animated avatar
 
     private func resolvedCoverURL(for profile: Profile) -> String {
         let blogCover = blogChannel?.cover.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -497,7 +497,7 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: - Identity Block
+    // MARK: - Identity block
 
     private func identityBlock(_ profile: Profile) -> some View {
         VStack(spacing: 6) {
@@ -676,7 +676,7 @@ struct ProfileView: View {
             )
     }
 
-    // MARK: - Actions Row
+    // MARK: - Actions row
 
     private func actionsRow(_ profile: Profile) -> some View {
         VStack(spacing: 10) {
@@ -789,7 +789,6 @@ struct ProfileView: View {
                     }
                 }
 
-                // Three dots bottom sheet (Screenshot #3: История никнейма, Поделиться, Скопировать ссылку)
                 Button {
                     Haptics.tap()
                     showMoreSheet = true
@@ -828,7 +827,7 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: - Ban / Privacy / Incognito Notices
+    // MARK: - Ban, privacy and incognito notices
 
     @ViewBuilder
     private func noticesSection(_ profile: Profile) -> some View {
@@ -893,7 +892,7 @@ struct ProfileView: View {
         .padding(.top, hasAnyNotice ? 12 : 0)
     }
 
-    // MARK: - Elevated Showcase Band (`#252525`, cornerRadius 28)
+    // MARK: - Showcase band
 
     private func showcaseBand(_ profile: Profile) -> some View {
         VStack(spacing: 12) {
@@ -984,7 +983,7 @@ struct ProfileView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - Статистика Tab (Fix #1: unclipped 5-color arc gauge)
+    // MARK: - Статистика tab
 
     private func statisticsTab(_ profile: Profile) -> some View {
         let hasPreferences = !profile.preferredGenres.isEmpty || !profile.preferredAudiences.isEmpty || !profile.preferredThemes.isEmpty
@@ -1042,7 +1041,6 @@ struct ProfileView: View {
                 in: CornerRadiiRectangle(topLeading: 16, topTrailing: 16, bottomLeading: 4, bottomTrailing: 4)
             )
 
-            // 2-column numbers row
             HStack(spacing: 2) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(ProfileFormatters.spacedInt(profile.watchedEpisodeCount))
@@ -1326,7 +1324,7 @@ struct ProfileView: View {
         .frame(width: 72)
     }
 
-    // MARK: - Оценки Tab
+    // MARK: - Оценки tab
 
     private func votesTab(_ profile: Profile) -> some View {
         let list = votes.isEmpty ? profile.votes : votes
@@ -1381,7 +1379,7 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: - Коллекции Tab
+    // MARK: - Коллекции tab
 
     private func collectionsTab(_ profile: Profile) -> some View {
         let list = collections.isEmpty ? profile.collectionsPreview : collections
@@ -1406,7 +1404,7 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: - Комментарии Tab
+    // MARK: - Комментарии tab
 
     private func commentsTab(_ profile: Profile) -> some View {
         let list = comments.isEmpty ? profile.commentsPreview : comments
@@ -1449,7 +1447,7 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: - Видео Tab (Screenshot #4)
+    // MARK: - Видео tab
 
     private func videosTab(_ profile: Profile) -> some View {
         let baseList = hasLoadedVideos ? videos : (videos.isEmpty ? profile.releaseVideosPreview : videos)
@@ -1577,7 +1575,7 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: - Значки Tab (Exact Screenshot #4: 4-col transparent grid + «Все значки · N»)
+    // MARK: - Значки tab
 
     private func badgesTab(_ profile: Profile) -> some View {
         let preview = Array(profile.badgesPreview.prefix(8))
@@ -1625,7 +1623,7 @@ struct ProfileView: View {
         .background(AnixColors.background, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
-    // MARK: - История Tab
+    // MARK: - История tab
 
     private func historyTab(_ profile: Profile) -> some View {
         Group {
@@ -1645,7 +1643,7 @@ struct ProfileView: View {
 
     // MARK: - Networking
 
-    /// v11 keeps the new badge on the profile it already has instead of re-fetching it.
+    /// Puts the new badge on the already loaded profile instead of re-fetching it.
     private func applyLocalBadge(_ badge: ProfileBadge?) {
         guard let profileId = displayProfile?.id else { return }
         appState.rememberBadgeChange(badge, profileId: profileId)
@@ -1828,7 +1826,7 @@ struct ProfileView: View {
     }
 }
 
-// MARK: - Semicircular Arc Gauge (Fix #1: proper overhang padding so green & red never clip!)
+// MARK: - Semicircular arc gauge
 
 /// Soft press feedback for the round «Все списки» button.
 private struct AllListsButtonStyle: ButtonStyle {
@@ -1917,7 +1915,7 @@ private struct ProfileListsArcGauge: View {
     }
 }
 
-// MARK: - Formatting Helpers
+// MARK: - Formatting helpers
 
 private enum ProfileFormatters {
     private static let monthsShort = [
@@ -1980,7 +1978,7 @@ private enum ProfileFormatters {
     }
 }
 
-// MARK: - Three Dots Bottom Sheet (Screenshot #3)
+// MARK: - More actions sheet
 
 private struct ProfileMoreSheet: View {
     let profileId: Int
@@ -2041,7 +2039,7 @@ private struct ProfileMoreSheet: View {
     }
 }
 
-// MARK: - Login History Sheet
+// MARK: - Login history sheet
 
 private struct ProfileLoginHistorySheet: View {
     let profileId: Int

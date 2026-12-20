@@ -10,7 +10,7 @@ public struct ProfileToken: Codable, Equatable, Sendable {
     }
 }
 
-/// How a badge was awarded (`award` object of Anixart v11 badges).
+/// How a badge was awarded (the badge's `award` object).
 public struct ProfileBadgeAward: Codable, Hashable, Sendable {
     /// `CLAIM_CODE`, `EPISODE_WATCHED`, `MANUAL`, `PROFILE_LIST_STATUS` (server may add new ones).
     public let trigger: String
@@ -255,7 +255,7 @@ public struct ProfileBadgeSection: Codable, Hashable, Identifiable, Sendable {
         self.count = max(c.decodeLossyInt(forKey: .count, default: self.content.count), self.content.count)
     }
 
-    /// The server sends an empty title for the catch-all category; the original app shows «Прочие».
+    /// The server sends an empty title for the catch-all category, shown as «Прочие».
     public var displayTitle: String {
         title.isEmpty ? "Прочие" : title
     }
@@ -377,7 +377,7 @@ public struct FriendStatusResponse: Codable, Sendable {
     }
 }
 
-/// `ProfileBadgeResponse` of v11: `{ code, badge }`.
+/// Badge edit response: `{ code, badge }`.
 public struct ProfileBadgeEditResponse: Decodable, Sendable {
     public let code: Int
     public let badge: ProfileBadge?
@@ -1409,8 +1409,8 @@ public struct ProfileLoginInfoResponse: Decodable, Sendable {
     public let lastChangeAt: Int
     public let nextChangeAvailableAt: Int
 
-    // Anixart v11 (`ChangeLoginInfoResponse`): `is_change_available`, `next_change_available_at`.
-    // The misspelled `…avaliable…` keys are still accepted in case an API mirror sends them.
+    // The server sends `is_change_available` and `next_change_available_at`; the misspelled
+    // `…avaliable…` keys are also accepted in case an API mirror sends them.
     enum CodingKeys: String, CodingKey {
         case code, login, avatar
         case isChangeAvailable = "is_change_available"
@@ -1503,7 +1503,7 @@ public struct ChangePasswordResponse: Decodable, Sendable {
     }
 }
 
-// MARK: - Account Health & Enforcements
+// MARK: - Account health and enforcements
 
 public struct ProfileHealthStatusResponse: Decodable, Sendable {
     public let code: Int

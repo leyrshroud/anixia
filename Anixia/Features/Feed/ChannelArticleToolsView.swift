@@ -180,7 +180,6 @@ struct ArticleComposerSheet: View {
                                 .background(AnixColors.badgeRed.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
 
-                        // Header field
                         TextField(
                             "",
                             text: $headerText,
@@ -193,7 +192,6 @@ struct ArticleComposerSheet: View {
                         .background(AnixColors.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(AnixColors.border, lineWidth: 1))
 
-                        // Body field
                         TextField(
                             "",
                             text: $bodyText,
@@ -208,13 +206,10 @@ struct ArticleComposerSheet: View {
                         .background(AnixColors.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(AnixColors.border, lineWidth: 1))
 
-                        // Optional Quote section
                         quoteSection
 
-                        // Images strip
                         imagesSection
 
-                        // Sign toggle
                         VStack(spacing: 0) {
                             Toggle(isOn: $isSigned) {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -233,7 +228,6 @@ struct ArticleComposerSheet: View {
                         .background(AnixColors.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(AnixColors.border, lineWidth: 1))
 
-                        // Rules notice
                         Button {
                             Haptics.tap()
                             showRulesSheet = true

@@ -4,7 +4,7 @@ import AnixCore
 
 // MARK: - App icon
 
-/// Launcher icons of Anixart v11 (`AppIcon` enum: Default, Classic, Dream, Rime).
+/// Launcher icons the user can switch between.
 enum AppIconChoice: String, CaseIterable, Identifiable {
     case standard
     case classic
@@ -137,8 +137,7 @@ struct AppIconPicker: View {
 
 // MARK: - Release view type
 
-/// «Вид отображения релизов»: two preview cards («Списком» / «Карточками»), like the
-/// original `CardRadioButton` pair.
+/// «Вид отображения релизов»: two preview cards («Списком» / «Карточками»).
 struct ReleaseViewTypePicker: View {
     @Binding var selection: ReleaseViewType
 

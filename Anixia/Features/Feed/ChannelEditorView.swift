@@ -189,7 +189,7 @@ struct ChannelEditorSheet: View {
         .overlay(alignment: .top) { topBar }
         .background(
             // Read on a view that respects the safe area: inside `.ignoresSafeArea()` the
-            // reported inset is 0, which is what pushed the buttons under the clock.
+            // reported inset is 0 and the buttons would end up under the clock.
             GeometryReader { proxy in
                 Color.clear
                     .onAppear { topSafeInset = proxy.safeAreaInsets.top }

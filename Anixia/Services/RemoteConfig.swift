@@ -2,8 +2,7 @@ import Foundation
 import AnixCore
 
 /// Server switches from `config/toggles` and the Home announcements from `config/bulletins`,
-/// kept between launches the way Anixart stores them in its preferences
-/// (`SNOWFALL`, `BULLETINS`, `BULLETIN_DISMISSALS`).
+/// kept between launches.
 @MainActor
 final class RemoteConfig: ObservableObject {
     static let shared = RemoteConfig()

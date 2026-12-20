@@ -15,10 +15,10 @@ extension EnvironmentValues {
     }
 }
 
-// MARK: - Snowfall (`utils/ui/snowfall/SnowfallView`)
+// MARK: - Snowfall
 
 /// Snowflakes drifting down behind the main header: 35 six-armed flakes that fade out towards
-/// the bottom edge and start again above the top. Same numbers as Anixart's winter look.
+/// the bottom edge and start again above the top.
 struct SnowfallView: View {
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -29,7 +29,7 @@ struct SnowfallView: View {
     @State private var isOnScreen = false
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
-    /// Weak devices in Anixart show the flakes standing still; here it is Low Power Mode or Reduce Motion.
+    /// Flakes stand still in Low Power Mode or with Reduce Motion on.
     private var isStatic: Bool { reduceMotion || lowPower }
     private var isPaused: Bool { isStatic || !isOnScreen || !tabIsActive || scenePhase != .active }
 
@@ -57,7 +57,6 @@ struct SnowfallView: View {
 
 /// Flake state lives in a class: `Canvas` redraws every frame and mutates it in place.
 final class SnowfallSimulation {
-    // `SnowfallView` attributes in `include_main_header.xml`.
     static let flakeCount = 35
     static let alphaMin = 110
     static let alphaMax = 230
@@ -68,7 +67,6 @@ final class SnowfallSimulation {
     static let speedMaxDp = 20.0
     static let alreadyFalling = true
     static let fading = true
-    /// `color/snowfall_flake` (night): #B3FFFFFF.
     static let flakeOpacity = Double(0xB3) / 255
 
     private struct Flake {
@@ -205,7 +203,7 @@ final class SnowfallSimulation {
     }
 }
 
-/// `snowfall/Randomizer`: uniform numbers and a narrow bell curve clipped to -1…1.
+/// Uniform numbers and a narrow bell curve clipped to -1…1.
 struct SnowRandomizer {
     private var generator = SystemRandomNumberGenerator()
     private var spareGaussian: Double?
@@ -214,7 +212,7 @@ struct SnowRandomizer {
         Double.random(in: 0..<1, using: &generator)
     }
 
-    /// `Random.nextGaussian()` (polar Box–Muller, like Java).
+    /// Standard normal sample (polar Box–Muller).
     private mutating func nextGaussian() -> Double {
         if let spare = spareGaussian {
             spareGaussian = nil
@@ -249,7 +247,7 @@ struct SnowRandomizer {
     }
 }
 
-// MARK: - Snowdrift (`utils/ui/snowfall/SnowdriftDrawable`)
+// MARK: - Snowdrift
 
 /// A lumpy strip of snow lying on the top edge of a capsule (the header tabs bar).
 struct SnowdriftOverlay: View {
@@ -274,7 +272,7 @@ struct SnowdriftOverlay: View {
         .accessibilityHidden(true)
     }
 
-    /// The drift outline in points. Measurements follow the Android drawable, which works in dp.
+    /// The drift outline in points. The math runs in pixels; bump sizes are in dp, scaled by `density`.
     static func path(in rect: CGRect, density: CGFloat) -> Path {
         let d = Double(density)
         let w = Double(rect.width) * d
@@ -349,7 +347,7 @@ struct SnowdriftOverlay: View {
         return path
     }
 
-    /// Integer hash → 0…1, the same bit mixing as the drawable (32-bit wrap-around).
+    /// Integer hash → 0…1 (32-bit wrap-around bit mixing).
     static func hash(_ a: Int, _ b: Int) -> Double {
         var v = Int32(truncatingIfNeeded: a) &* 374_761_393 &+ Int32(truncatingIfNeeded: b) &* 668_265_263
         v ^= Int32(bitPattern: UInt32(bitPattern: v) >> 13)

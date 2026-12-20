@@ -7,8 +7,7 @@ import AnixCore
 extension Color {
     /// Creates a color from a hex string.
     /// - `#RGB`, `#RRGGBB` — opaque colors.
-    /// - `#AARRGGBB` — **Android-style** alpha-first notation, exactly as written in
-    ///   the decoded Anixart resources (`#E6252525`, `#1AFFFFFF`, …).
+    /// - `#AARRGGBB` — alpha-first notation (`#E6252525`, `#1AFFFFFF`, …).
     init(hex: String, opacity: Double = 1) {
         var cleaned = hex.trimmingCharacters(in: .whitespacesAndNewlines)
         if cleaned.hasPrefix("#") {
@@ -35,7 +34,7 @@ extension Color {
     }
 }
 
-// MARK: - Official Anixart v11 night tokens (`values-night/colors.xml`)
+// MARK: - Night palette
 
 enum AnixColors {
     // Surfaces
@@ -89,7 +88,7 @@ enum AnixLayout {
     static let posterAspectRatio: CGFloat = 2.0 / 3.0
     static let railCardWidth: CGFloat = 112
 
-    /// iPad gets wider layouts; iPhone keeps the original Anixart metrics untouched.
+    /// iPad gets wider layouts; iPhone metrics stay as they are.
     static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     /// Widest column for text-heavy screens (title page, profile, comments, settings…).
@@ -97,7 +96,7 @@ enum AnixLayout {
     static let readableWidth: CGFloat = 720
 
     /// Home / Bookmarks / Search grid. The column count follows the available width:
-    /// a portrait iPhone (343–398pt of content) gets exactly the original 3 columns,
+    /// a portrait iPhone (343–398pt of content) gets 3 columns,
     /// a landscape iPhone about 6, iPad as many ~150–200pt posters as fit.
     static var posterColumns: [GridItem] {
         if isPad {
@@ -130,7 +129,7 @@ extension View {
     }
 }
 
-// MARK: - Bookmark status colors (`release_status_*`, `release_tile_list_*`)
+// MARK: - Bookmark status colors
 
 extension BookmarkType {
     /// Overlapping status bubble on poster cards.
@@ -300,7 +299,7 @@ enum AnixFormat {
 // MARK: - Release presentation helpers
 
 extension Release {
-    /// Official `item_release_card.xml` subtitle: `12 эп · 4.7`, `11 из 12 эп · 4.6`,
+    /// Release card subtitle: `12 эп · 4.7`, `11 из 12 эп · 4.6`,
     /// `11 из ? эп`, `осень 2027 г.`, `скоро`. Never a star icon.
     var posterCardSubtitle: String {
         let statusKind = status?.kind ?? ReleaseStatusKind(rawValue: statusId) ?? .unknown

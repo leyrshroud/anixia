@@ -3,7 +3,7 @@ import PhotosUI
 import UIKit
 import AnixCore
 
-/// Official Anixart v11 «Редактировать профиль» screen with full working actions.
+/// «Редактировать профиль» screen.
 struct ProfileEditView: View {
     let profile: Profile
     let onProfileUpdated: () async -> Void
@@ -190,7 +190,6 @@ struct ProfileEditView: View {
                             .buttonStyle(.plain)
                         }
 
-                        // Приватность
                         sectionLabel("Приватность")
                         connectedGroup {
                             privacyPickerRow(
@@ -251,7 +250,6 @@ struct ProfileEditView: View {
                             .buttonStyle(.plain)
                         }
 
-                        // Аккаунт
                         sectionLabel("Аккаунт")
                         connectedGroup {
                             Button {
@@ -371,8 +369,8 @@ struct ProfileEditView: View {
         .task {
             await loadPreferences()
         }
-        // Pickers are presented as modifiers (not embedded `PhotosPicker` views with a
-        // context menu on top), which is what kept taking the whole app down on open.
+        // Pickers are presented as modifiers: embedded `PhotosPicker` views under a context menu
+        // crash the app on open.
         .photosPicker(isPresented: $showAvatarPicker, selection: $avatarPickerItem, matching: .images)
         .photosPicker(isPresented: $showCoverPicker, selection: $coverPickerItem, matching: .images)
         .confirmationDialog("Аватар", isPresented: $showAvatarActions, titleVisibility: .hidden) {
@@ -547,7 +545,7 @@ struct ProfileEditView: View {
         }
     }
 
-    // MARK: - Hero Cover + Avatar with Camera Badge
+    // MARK: - Cover and avatar with camera badge
 
     private var editHero: some View {
         ZStack(alignment: .bottom) {
@@ -802,13 +800,13 @@ struct ProfileEditView: View {
         }
     }
 
-    // MARK: - API Calls
+    // MARK: - API calls
 
     private func loadPreferences() async {
         CrashReporter.breadcrumb("Редактор профиля: загрузка настроек, здоровья и блога")
         isLoading = true
         // No `async let` in SwiftUI view structs: the Swift runtime aborts with «freed pointer
-        // was not the last allocation» (crash report, 19.12). Plain tasks don't use that allocator.
+        // was not the last allocation». Plain tasks don't use that allocator.
         let client = appState.client
         let blogProfileId: Int? = blogChannel == nil ? profile.id : nil
         let prefsTask = Task { await Self.fetchPreferences(client) }
@@ -1003,7 +1001,7 @@ private struct ProfileSocialEditSheet: View {
     @State private var isLoadingLinks = false
     @State private var didLoadLinks = false
 
-    /// Like Anixart v11 (`ProfileSocialPresenter`): the screen asks the server for the saved links.
+    /// Asks the server for the saved social links.
     /// A field the user already started editing is left alone.
     private func loadLinks() async {
         guard !didLoadLinks else { return }

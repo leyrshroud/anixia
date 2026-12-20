@@ -21,7 +21,7 @@ struct ProfileListsRoute: Hashable {
         ]
     }
 
-    /// The first list that has something in it, like the original screen.
+    /// The first list that has something in it.
     var initialStatus: BookmarkType {
         BookmarkType.allCases.first { (counts[$0] ?? 0) > 0 } ?? .watching
     }
@@ -68,7 +68,7 @@ final class ProfileListsModel: ObservableObject {
     }
 }
 
-/// «Списки просмотра» of any profile (`title_profile_lists`): tabs Смотрю … Брошено,
+/// «Списки просмотра» of any profile: tabs Смотрю … Брошено,
 /// the `N всего | сортировка | 🔀` row and a poster grid, as in «Закладки».
 struct ProfileListsView: View {
     let route: ProfileListsRoute
