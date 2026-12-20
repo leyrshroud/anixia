@@ -682,24 +682,15 @@ struct FloatingTabsBar<Item: Hashable, Leading: View>: View {
         HStack(spacing: 2) {
             leading
 
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 2) {
-                        ForEach(items, id: \.self) { item in
-                            tab(item)
-                                .id(item)
-                        }
-                    }
+            if AnixLayout.isPad {
+                // iPad: when every tab fits, the capsule hugs them instead of
+                // stretching across the whole screen; otherwise it scrolls as on iPhone.
+                ViewThatFits(in: .horizontal) {
+                    tabsRow
+                    scrollingTabs
                 }
-                .clipShape(Capsule())
-                .onAppear {
-                    proxy.scrollTo(selection, anchor: .center)
-                }
-                .onChange(of: selection) { newValue in
-                    withAnimation(.easeOut(duration: 0.25)) {
-                        proxy.scrollTo(newValue, anchor: .center)
-                    }
-                }
+            } else {
+                scrollingTabs
             }
         }
         .padding(4)
@@ -712,6 +703,33 @@ struct FloatingTabsBar<Item: Hashable, Leading: View>: View {
             }
         }
         .padding(.horizontal, AnixLayout.horizontalPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var tabsRow: some View {
+        HStack(spacing: 2) {
+            ForEach(items, id: \.self) { item in
+                tab(item)
+                    .id(item)
+            }
+        }
+    }
+
+    private var scrollingTabs: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                tabsRow
+            }
+            .clipShape(Capsule())
+            .onAppear {
+                proxy.scrollTo(selection, anchor: .center)
+            }
+            .onChange(of: selection) { newValue in
+                withAnimation(.easeOut(duration: 0.25)) {
+                    proxy.scrollTo(newValue, anchor: .center)
+                }
+            }
+        }
     }
 
     private func tab(_ item: Item) -> some View {

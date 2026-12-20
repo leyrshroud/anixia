@@ -81,6 +81,7 @@ struct SettingsScreen<Content: View>: View {
                     .padding(.horizontal, 16)
                     .padding(.bottom, 40)
                 }
+                .anixReadableWidth()
             }
             .coordinateSpace(name: spaceName)
             .scrollIndicators(.hidden)

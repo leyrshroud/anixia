@@ -77,6 +77,7 @@ struct NotificationsView: View {
                         .padding(.top, 60)
                     }
                 }
+                .anixReadableWidth()
             }
             .coordinateSpace(name: spaceName)
             .scrollIndicators(.hidden)

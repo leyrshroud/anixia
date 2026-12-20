@@ -89,12 +89,45 @@ enum AnixLayout {
     static let posterAspectRatio: CGFloat = 2.0 / 3.0
     static let railCardWidth: CGFloat = 112
 
-    /// Home / Bookmarks / Search grid: 3 flexible columns, `spacing: 10`.
+    /// iPad gets wider layouts; iPhone keeps the original Anixart metrics untouched.
+    static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    /// Widest column for text-heavy screens (title page, profile, comments, settings…).
+    /// Wider than any iPhone, so it only kicks in on iPad.
+    static let readableWidth: CGFloat = 720
+
+    /// Home / Bookmarks / Search grid. The column count follows the available width:
+    /// a portrait iPhone (343–398pt of content) gets exactly the original 3 columns,
+    /// a landscape iPhone about 6, iPad as many ~150–200pt posters as fit.
     static var posterColumns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: 3)
+        if isPad {
+            return [GridItem(.adaptive(minimum: 150, maximum: 200), spacing: 14, alignment: .top)]
+        }
+        return [GridItem(.adaptive(minimum: 105), spacing: 10, alignment: .top)]
     }
 
-    static let gridVerticalSpacing: CGFloat = 14
+    /// Collection cards: 2 columns on a portrait iPhone, 4 in landscape,
+    /// ~260–360pt cards on iPad.
+    static var collectionColumns: [GridItem] {
+        if isPad {
+            return [GridItem(.adaptive(minimum: 260, maximum: 360), spacing: 12, alignment: .top)]
+        }
+        return [GridItem(.adaptive(minimum: 165), spacing: 12, alignment: .top)]
+    }
+
+    static var gridVerticalSpacing: CGFloat { isPad ? 20 : 14 }
+
+    /// Floating dock and other bottom cards stay phone-sized and centered on iPad.
+    static let floatingMaxWidth: CGFloat = 560
+}
+
+extension View {
+    /// Keeps the content in a centered column no wider than `maxWidth`.
+    /// On iPhone the screen is narrower than the column, so nothing changes.
+    func anixReadableWidth(_ maxWidth: CGFloat = AnixLayout.readableWidth) -> some View {
+        frame(maxWidth: maxWidth)
+            .frame(maxWidth: .infinity)
+    }
 }
 
 // MARK: - Bookmark status colors (`release_status_*`, `release_tile_list_*`)

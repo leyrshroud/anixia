@@ -12,10 +12,7 @@ struct CollectionsHubView: View {
         try await client.collections(page: page, where: 1, sort: 1)
     }
 
-    private let gridColumns = [
-        GridItem(.flexible(), spacing: 12, alignment: .top),
-        GridItem(.flexible(), spacing: 12, alignment: .top),
-    ]
+    private var gridColumns: [GridItem] { AnixLayout.collectionColumns }
 
     var body: some View {
         VStack(spacing: 0) {

@@ -186,6 +186,7 @@ struct CollectionDetailView: View {
                                 )
                             }
                         }
+                        .anixReadableWidth(960)
                     }
                 }
                 .frame(maxWidth: .infinity)

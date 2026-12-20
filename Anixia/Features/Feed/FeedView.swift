@@ -240,6 +240,7 @@ struct FeedView: View {
 
                         DockBottomSpacer()
                     }
+                    .anixReadableWidth()
                 }
                 .scrollIndicators(.hidden)
                 .refreshable {
