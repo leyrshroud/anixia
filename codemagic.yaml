@@ -1,0 +1,49 @@
+workflows:
+  unsigned-ios:
+    name: Anixia IPA (unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+      cancel_previous_builds: true
+    environment:
+      # Same toolchain generation as the GitHub Actions build that already passes.
+      xcode: "16.4"
+      vars:
+        HOMEBREW_NO_AUTO_UPDATE: "1"
+    scripts:
+      - name: Generate Xcode project
+        script: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen generate
+      - name: Build unsigned iOS app
+        script: |
+          set -euo pipefail
+          xcodebuild build \
+            -project Anixia.xcodeproj \
+            -scheme Anixia \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CONFIGURATION_BUILD_DIR="$CM_BUILD_DIR/build" \
+            | tee xcodebuild.log | grep -E "error:|warning: .*deprecated|BUILD (SUCCEEDED|FAILED)" || true
+          test -d "$CM_BUILD_DIR/build/Anixia.app"
+      - name: Package unsigned IPA
+        script: |
+          set -euo pipefail
+          mkdir -p Payload
+          cp -R build/Anixia.app Payload/Anixia.app
+          zip -qr Anixia-unsigned.ipa Payload
+          ls -lh Anixia-unsigned.ipa
+    artifacts:
+      - Anixia-unsigned.ipa
+      - xcodebuild.log

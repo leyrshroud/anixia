@@ -1,0 +1,525 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		4FD2B0D1238547A03D7A657A /* AnixiaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 444C8314D4BFB0E6261ECFE9 /* AnixiaApp.swift */; };
+		25071114ED27E54C8961A718 /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7866312D91AE61112B50E53 /* RootTabView.swift */; };
+		A197412F4ECD122EBBDD0233 /* AnixTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9722B9D9441216847BF8445B /* AnixTheme.swift */; };
+		CDBEFDD6A18DBFC828FF830B /* AsyncPosterImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE518C14824C6E82FDC51DEF /* AsyncPosterImage.swift */; };
+		ADC42D076F06826B37DE5446 /* EmptyStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69EBAFDCCC983D0C61282BBD /* EmptyStateView.swift */; };
+		07E41AE5E1908E375E2A0E74 /* FlowLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03E70A2D0197D0C7B1B22C05 /* FlowLayout.swift */; };
+		70861E777C617423FA6E0BE3 /* ReleasePosterCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA68AD72793251A0CDFC2040 /* ReleasePosterCard.swift */; };
+		34B3D9E82CB28254B215593F /* ReleaseRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F534F1DDB4573E6EDA4A5D6 /* ReleaseRowView.swift */; };
+		FFA313E2B4CB61FB1889E95B /* SkeletonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D2C36A45668F6670188912E /* SkeletonView.swift */; };
+		913855990C09F36CFBE98D0C /* AuthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1010BBA610CEEA77C3F87ADF /* AuthView.swift */; };
+		BC171198F4553AA524581312 /* CatalogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB181BDA6C6BBA0923D1C470 /* CatalogView.swift */; };
+		95BDBF1EF658D8068EF5E2FC /* CatalogViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AE0075D50C4BB6E59409580 /* CatalogViewModel.swift */; };
+		517500FB48CD39F734FAE444 /* FiltersSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19D75ED9F8CF005760261AA8 /* FiltersSheetView.swift */; };
+		02BB5163C2938C9CF19CC2C4 /* ListsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6506A6AD878775AACCB580A8 /* ListsView.swift */; };
+		B06FA8A0475266429141709E /* ListsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 718D68CC5DC3409D68D23191 /* ListsViewModel.swift */; };
+		823A18A5D7C502EB61229562 /* OverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9069B5ACEE9C3DDDF4B5AE40 /* OverviewView.swift */; };
+		F85B7C2357A8114D0B60D045 /* OverviewViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A73F0DCB36FD01153BA53A2 /* OverviewViewModel.swift */; };
+		E3C64A9470726291EB854922 /* ScheduleSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 242781A3A993E95B5351651B /* ScheduleSheetView.swift */; };
+		2C5951F29E3405D35605D336 /* AVPlayerContainerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACB7AD9138D23ADCBD36B047 /* AVPlayerContainerView.swift */; };
+		E407951D83161EEC10B9CD86 /* PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BB7BFE6CC29BA8C79E2440C /* PlayerView.swift */; };
+		D9E56473E0FEEF9C718FB7D1 /* ReleaseDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64443058AE5E5791682ACF47 /* ReleaseDetailView.swift */; };
+		8D84DBCB37988074267304DE /* ReleaseDetailViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7BD1B6DD947968AE87A087C /* ReleaseDetailViewModel.swift */; };
+		D21501DC453ABB456EF4291C /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 188CD13FCCAFB549835A1A69 /* SearchView.swift */; };
+		157C672FCF50CC39423337F1 /* SearchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2003D718E4141775C7EF3529 /* SearchViewModel.swift */; };
+		D30C1AC484F1D7733E3410C1 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 863DD1A403EDE2AB03574037 /* SettingsView.swift */; };
+		365A2A3B93F28BF4FE5BD875 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C99583C1D1849BFF104DFB6 /* AppState.swift */; };
+		89B519206E8FAAA0EF4E1B84 /* ImageCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ACE8516588A9FAB9E86FE45 /* ImageCache.swift */; };
+		A3EF70BCF94E57CCAB8EE509 /* KeychainTokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BCDC2AA307CC94BA781B444 /* KeychainTokenStore.swift */; };
+		49C233D46658C6037BC71F8D /* PlayerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF33EBF658347BF8EC25D611 /* PlayerController.swift */; };
+		B9E0628E1708BEB5B4EE82FE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0C3D1628F4056731F9DF1FB2 /* Assets.xcassets */; };
+		0B052177ACC9ACBDF92EA157 /* AnixCore in Frameworks */ = {isa = PBXBuildFile; productRef = B4FDD0B76C7622C6F1498712 /* AnixCore */; };
+		AA1100000000000000000B01 /* AnixShellComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1100000000000000000F01 /* AnixShellComponents.swift */; };
+		AA1100000000000000000B02 /* PopularView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1100000000000000000F02 /* PopularView.swift */; };
+		AA1100000000000000000B03 /* PopularViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1100000000000000000F03 /* PopularViewModel.swift */; };
+		AA1100000000000000000B04 /* DownloadsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1100000000000000000F04 /* DownloadsView.swift */; };
+		AA1100000000000000000B05 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1100000000000000000F05 /* ProfileView.swift */; };
+		AA1100000000000000000B06 /* EpisodesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1100000000000000000F06 /* EpisodesView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		444C8314D4BFB0E6261ECFE9 /* AnixiaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AnixiaApp.swift"; path = "AnixiaApp.swift"; sourceTree = "<group>"; };
+		B7866312D91AE61112B50E53 /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RootTabView.swift"; path = "RootTabView.swift"; sourceTree = "<group>"; };
+		9722B9D9441216847BF8445B /* AnixTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AnixTheme.swift"; path = "AnixTheme.swift"; sourceTree = "<group>"; };
+		CE518C14824C6E82FDC51DEF /* AsyncPosterImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AsyncPosterImage.swift"; path = "AsyncPosterImage.swift"; sourceTree = "<group>"; };
+		69EBAFDCCC983D0C61282BBD /* EmptyStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EmptyStateView.swift"; path = "EmptyStateView.swift"; sourceTree = "<group>"; };
+		03E70A2D0197D0C7B1B22C05 /* FlowLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FlowLayout.swift"; path = "FlowLayout.swift"; sourceTree = "<group>"; };
+		DA68AD72793251A0CDFC2040 /* ReleasePosterCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ReleasePosterCard.swift"; path = "ReleasePosterCard.swift"; sourceTree = "<group>"; };
+		3F534F1DDB4573E6EDA4A5D6 /* ReleaseRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ReleaseRowView.swift"; path = "ReleaseRowView.swift"; sourceTree = "<group>"; };
+		2D2C36A45668F6670188912E /* SkeletonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SkeletonView.swift"; path = "SkeletonView.swift"; sourceTree = "<group>"; };
+		1010BBA610CEEA77C3F87ADF /* AuthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AuthView.swift"; path = "AuthView.swift"; sourceTree = "<group>"; };
+		CB181BDA6C6BBA0923D1C470 /* CatalogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CatalogView.swift"; path = "CatalogView.swift"; sourceTree = "<group>"; };
+		5AE0075D50C4BB6E59409580 /* CatalogViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CatalogViewModel.swift"; path = "CatalogViewModel.swift"; sourceTree = "<group>"; };
+		19D75ED9F8CF005760261AA8 /* FiltersSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FiltersSheetView.swift"; path = "FiltersSheetView.swift"; sourceTree = "<group>"; };
+		6506A6AD878775AACCB580A8 /* ListsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ListsView.swift"; path = "ListsView.swift"; sourceTree = "<group>"; };
+		718D68CC5DC3409D68D23191 /* ListsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ListsViewModel.swift"; path = "ListsViewModel.swift"; sourceTree = "<group>"; };
+		9069B5ACEE9C3DDDF4B5AE40 /* OverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OverviewView.swift"; path = "OverviewView.swift"; sourceTree = "<group>"; };
+		2A73F0DCB36FD01153BA53A2 /* OverviewViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OverviewViewModel.swift"; path = "OverviewViewModel.swift"; sourceTree = "<group>"; };
+		242781A3A993E95B5351651B /* ScheduleSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ScheduleSheetView.swift"; path = "ScheduleSheetView.swift"; sourceTree = "<group>"; };
+		ACB7AD9138D23ADCBD36B047 /* AVPlayerContainerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AVPlayerContainerView.swift"; path = "AVPlayerContainerView.swift"; sourceTree = "<group>"; };
+		4BB7BFE6CC29BA8C79E2440C /* PlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PlayerView.swift"; path = "PlayerView.swift"; sourceTree = "<group>"; };
+		64443058AE5E5791682ACF47 /* ReleaseDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ReleaseDetailView.swift"; path = "ReleaseDetailView.swift"; sourceTree = "<group>"; };
+		F7BD1B6DD947968AE87A087C /* ReleaseDetailViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ReleaseDetailViewModel.swift"; path = "ReleaseDetailViewModel.swift"; sourceTree = "<group>"; };
+		188CD13FCCAFB549835A1A69 /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SearchView.swift"; path = "SearchView.swift"; sourceTree = "<group>"; };
+		2003D718E4141775C7EF3529 /* SearchViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SearchViewModel.swift"; path = "SearchViewModel.swift"; sourceTree = "<group>"; };
+		863DD1A403EDE2AB03574037 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsView.swift"; path = "SettingsView.swift"; sourceTree = "<group>"; };
+		7C99583C1D1849BFF104DFB6 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppState.swift"; path = "AppState.swift"; sourceTree = "<group>"; };
+		2ACE8516588A9FAB9E86FE45 /* ImageCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ImageCache.swift"; path = "ImageCache.swift"; sourceTree = "<group>"; };
+		9BCDC2AA307CC94BA781B444 /* KeychainTokenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "KeychainTokenStore.swift"; path = "KeychainTokenStore.swift"; sourceTree = "<group>"; };
+		CF33EBF658347BF8EC25D611 /* PlayerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PlayerController.swift"; path = "PlayerController.swift"; sourceTree = "<group>"; };
+		0C3D1628F4056731F9DF1FB2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "Assets.xcassets"; path = "Assets.xcassets"; sourceTree = "<group>"; };
+		349C0A2F8FFFF8CE26B13085 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "Info.plist"; sourceTree = "<group>"; };
+		AA1100000000000000000F01 /* AnixShellComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AnixShellComponents.swift"; path = "AnixShellComponents.swift"; sourceTree = "<group>"; };
+		AA1100000000000000000F02 /* PopularView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PopularView.swift"; path = "PopularView.swift"; sourceTree = "<group>"; };
+		AA1100000000000000000F03 /* PopularViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PopularViewModel.swift"; path = "PopularViewModel.swift"; sourceTree = "<group>"; };
+		AA1100000000000000000F04 /* DownloadsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DownloadsView.swift"; path = "DownloadsView.swift"; sourceTree = "<group>"; };
+		AA1100000000000000000F05 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ProfileView.swift"; path = "ProfileView.swift"; sourceTree = "<group>"; };
+		AA1100000000000000000F06 /* EpisodesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EpisodesView.swift"; path = "EpisodesView.swift"; sourceTree = "<group>"; };
+		C668815AA0ECA408C99F9902 /* Anixia.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Anixia.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		CA8003021206097066E984FF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0B052177ACC9ACBDF92EA157 /* AnixCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		564A0EBD33D8D4B92AD461E1 = {
+			isa = PBXGroup;
+			children = (
+				06746FCEE236B09CA9F8D843 /* Anixia */,
+				5151B46607EBC8890D8DFCC2 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		06746FCEE236B09CA9F8D843 /* Anixia */ = {
+			isa = PBXGroup;
+			children = (
+				AD7044C6B07DEAD7F1CEF461 /* App */,
+				C51C8F0C2A557F2C729387A9 /* DesignSystem */,
+				00BCF7A8455D934D7909D565 /* Features */,
+				A29367B0126F9CD014FE203D /* Resources */,
+				99E4B7E4248B5F18A177B7A1 /* Services */,
+			);
+			path = "Anixia";
+			sourceTree = "<group>";
+		};
+		AD7044C6B07DEAD7F1CEF461 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				444C8314D4BFB0E6261ECFE9 /* AnixiaApp.swift */,
+				B7866312D91AE61112B50E53 /* RootTabView.swift */,
+			);
+			path = "App";
+			sourceTree = "<group>";
+		};
+		C51C8F0C2A557F2C729387A9 /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				92C4569D2AC1FF539FD6059B /* Components */,
+				9722B9D9441216847BF8445B /* AnixTheme.swift */,
+			);
+			path = "DesignSystem";
+			sourceTree = "<group>";
+		};
+		92C4569D2AC1FF539FD6059B /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				AA1100000000000000000F01 /* AnixShellComponents.swift */,
+				CE518C14824C6E82FDC51DEF /* AsyncPosterImage.swift */,
+				69EBAFDCCC983D0C61282BBD /* EmptyStateView.swift */,
+				03E70A2D0197D0C7B1B22C05 /* FlowLayout.swift */,
+				DA68AD72793251A0CDFC2040 /* ReleasePosterCard.swift */,
+				3F534F1DDB4573E6EDA4A5D6 /* ReleaseRowView.swift */,
+				2D2C36A45668F6670188912E /* SkeletonView.swift */,
+			);
+			path = "Components";
+			sourceTree = "<group>";
+		};
+		00BCF7A8455D934D7909D565 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				FE9804A5F262C76A598FB0C2 /* Auth */,
+				A4CB6B2283B7EB22EDD2CFBA /* Catalog */,
+				AA1100000000000000000C04 /* Downloads */,
+				D66C40FB063C9576D70E1377 /* Lists */,
+				0E03087E7840BDEAFFB3A33D /* Overview */,
+				02151E7689131355B25B147F /* Player */,
+				AA1100000000000000000C02 /* Popular */,
+				AA1100000000000000000C05 /* Profile */,
+				1575D08A2B302EA9AC2CEF76 /* Release */,
+				2EB91D388E0AB549AC1AB65C /* Search */,
+				3B8E223CFF005FC578CB123D /* Settings */,
+			);
+			path = "Features";
+			sourceTree = "<group>";
+		};
+		FE9804A5F262C76A598FB0C2 /* Auth */ = {
+			isa = PBXGroup;
+			children = (
+				1010BBA610CEEA77C3F87ADF /* AuthView.swift */,
+			);
+			path = "Auth";
+			sourceTree = "<group>";
+		};
+		A4CB6B2283B7EB22EDD2CFBA /* Catalog */ = {
+			isa = PBXGroup;
+			children = (
+				CB181BDA6C6BBA0923D1C470 /* CatalogView.swift */,
+				5AE0075D50C4BB6E59409580 /* CatalogViewModel.swift */,
+				19D75ED9F8CF005760261AA8 /* FiltersSheetView.swift */,
+			);
+			path = "Catalog";
+			sourceTree = "<group>";
+		};
+		D66C40FB063C9576D70E1377 /* Lists */ = {
+			isa = PBXGroup;
+			children = (
+				6506A6AD878775AACCB580A8 /* ListsView.swift */,
+				718D68CC5DC3409D68D23191 /* ListsViewModel.swift */,
+			);
+			path = "Lists";
+			sourceTree = "<group>";
+		};
+		0E03087E7840BDEAFFB3A33D /* Overview */ = {
+			isa = PBXGroup;
+			children = (
+				9069B5ACEE9C3DDDF4B5AE40 /* OverviewView.swift */,
+				2A73F0DCB36FD01153BA53A2 /* OverviewViewModel.swift */,
+				242781A3A993E95B5351651B /* ScheduleSheetView.swift */,
+			);
+			path = "Overview";
+			sourceTree = "<group>";
+		};
+		02151E7689131355B25B147F /* Player */ = {
+			isa = PBXGroup;
+			children = (
+				ACB7AD9138D23ADCBD36B047 /* AVPlayerContainerView.swift */,
+				4BB7BFE6CC29BA8C79E2440C /* PlayerView.swift */,
+			);
+			path = "Player";
+			sourceTree = "<group>";
+		};
+		1575D08A2B302EA9AC2CEF76 /* Release */ = {
+			isa = PBXGroup;
+			children = (
+				64443058AE5E5791682ACF47 /* ReleaseDetailView.swift */,
+				F7BD1B6DD947968AE87A087C /* ReleaseDetailViewModel.swift */,
+				AA1100000000000000000F06 /* EpisodesView.swift */,
+			);
+			path = "Release";
+			sourceTree = "<group>";
+		};
+		AA1100000000000000000C02 /* Popular */ = {
+			isa = PBXGroup;
+			children = (
+				AA1100000000000000000F02 /* PopularView.swift */,
+				AA1100000000000000000F03 /* PopularViewModel.swift */,
+			);
+			path = "Popular";
+			sourceTree = "<group>";
+		};
+		AA1100000000000000000C04 /* Downloads */ = {
+			isa = PBXGroup;
+			children = (
+				AA1100000000000000000F04 /* DownloadsView.swift */,
+			);
+			path = "Downloads";
+			sourceTree = "<group>";
+		};
+		AA1100000000000000000C05 /* Profile */ = {
+			isa = PBXGroup;
+			children = (
+				AA1100000000000000000F05 /* ProfileView.swift */,
+			);
+			path = "Profile";
+			sourceTree = "<group>";
+		};
+		2EB91D388E0AB549AC1AB65C /* Search */ = {
+			isa = PBXGroup;
+			children = (
+				188CD13FCCAFB549835A1A69 /* SearchView.swift */,
+				2003D718E4141775C7EF3529 /* SearchViewModel.swift */,
+			);
+			path = "Search";
+			sourceTree = "<group>";
+		};
+		3B8E223CFF005FC578CB123D /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				863DD1A403EDE2AB03574037 /* SettingsView.swift */,
+			);
+			path = "Settings";
+			sourceTree = "<group>";
+		};
+		A29367B0126F9CD014FE203D /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				0C3D1628F4056731F9DF1FB2 /* Assets.xcassets */,
+				349C0A2F8FFFF8CE26B13085 /* Info.plist */,
+			);
+			path = "Resources";
+			sourceTree = "<group>";
+		};
+		99E4B7E4248B5F18A177B7A1 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				7C99583C1D1849BFF104DFB6 /* AppState.swift */,
+				2ACE8516588A9FAB9E86FE45 /* ImageCache.swift */,
+				9BCDC2AA307CC94BA781B444 /* KeychainTokenStore.swift */,
+				CF33EBF658347BF8EC25D611 /* PlayerController.swift */,
+			);
+			path = "Services";
+			sourceTree = "<group>";
+		};
+		5151B46607EBC8890D8DFCC2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C668815AA0ECA408C99F9902 /* Anixia.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A678604D240D8F11E61EA4A1 /* Anixia */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7ADE71700E9404B10E13B577 /* Build configuration list for PBXNativeTarget "Anixia" */;
+			buildPhases = (
+				28BE49E1E42D704C38EEA420 /* Sources */,
+				CA8003021206097066E984FF /* Frameworks */,
+				E26E44B743A848DED8844ED9 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Anixia;
+			packageProductDependencies = (
+				B4FDD0B76C7622C6F1498712 /* AnixCore */,
+			);
+			productName = Anixia;
+			productReference = C668815AA0ECA408C99F9902 /* Anixia.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A5F1867541A8F9255F7795F4 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+			};
+			buildConfigurationList = 12D04D787E90C9B967248BFD /* Build configuration list for PBXProject "Anixia" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = ru;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				ru,
+				Base,
+			);
+			mainGroup = 564A0EBD33D8D4B92AD461E1;
+			packageReferences = (
+				E8849D83BEF24D2D88D5FB97 /* XCLocalSwiftPackageReference "Packages/AnixCore" */,
+			);
+			productRefGroup = 5151B46607EBC8890D8DFCC2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A678604D240D8F11E61EA4A1 /* Anixia */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E26E44B743A848DED8844ED9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B9E0628E1708BEB5B4EE82FE /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		28BE49E1E42D704C38EEA420 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4FD2B0D1238547A03D7A657A /* AnixiaApp.swift in Sources */,
+				25071114ED27E54C8961A718 /* RootTabView.swift in Sources */,
+				A197412F4ECD122EBBDD0233 /* AnixTheme.swift in Sources */,
+				CDBEFDD6A18DBFC828FF830B /* AsyncPosterImage.swift in Sources */,
+				ADC42D076F06826B37DE5446 /* EmptyStateView.swift in Sources */,
+				07E41AE5E1908E375E2A0E74 /* FlowLayout.swift in Sources */,
+				70861E777C617423FA6E0BE3 /* ReleasePosterCard.swift in Sources */,
+				34B3D9E82CB28254B215593F /* ReleaseRowView.swift in Sources */,
+				FFA313E2B4CB61FB1889E95B /* SkeletonView.swift in Sources */,
+				913855990C09F36CFBE98D0C /* AuthView.swift in Sources */,
+				BC171198F4553AA524581312 /* CatalogView.swift in Sources */,
+				95BDBF1EF658D8068EF5E2FC /* CatalogViewModel.swift in Sources */,
+				517500FB48CD39F734FAE444 /* FiltersSheetView.swift in Sources */,
+				02BB5163C2938C9CF19CC2C4 /* ListsView.swift in Sources */,
+				B06FA8A0475266429141709E /* ListsViewModel.swift in Sources */,
+				823A18A5D7C502EB61229562 /* OverviewView.swift in Sources */,
+				F85B7C2357A8114D0B60D045 /* OverviewViewModel.swift in Sources */,
+				E3C64A9470726291EB854922 /* ScheduleSheetView.swift in Sources */,
+				2C5951F29E3405D35605D336 /* AVPlayerContainerView.swift in Sources */,
+				E407951D83161EEC10B9CD86 /* PlayerView.swift in Sources */,
+				D9E56473E0FEEF9C718FB7D1 /* ReleaseDetailView.swift in Sources */,
+				8D84DBCB37988074267304DE /* ReleaseDetailViewModel.swift in Sources */,
+				D21501DC453ABB456EF4291C /* SearchView.swift in Sources */,
+				157C672FCF50CC39423337F1 /* SearchViewModel.swift in Sources */,
+				D30C1AC484F1D7733E3410C1 /* SettingsView.swift in Sources */,
+				365A2A3B93F28BF4FE5BD875 /* AppState.swift in Sources */,
+				89B519206E8FAAA0EF4E1B84 /* ImageCache.swift in Sources */,
+				A3EF70BCF94E57CCAB8EE509 /* KeychainTokenStore.swift in Sources */,
+				49C233D46658C6037BC71F8D /* PlayerController.swift in Sources */,
+				AA1100000000000000000B01 /* AnixShellComponents.swift in Sources */,
+				AA1100000000000000000B02 /* PopularView.swift in Sources */,
+				AA1100000000000000000B03 /* PopularViewModel.swift in Sources */,
+				AA1100000000000000000B04 /* DownloadsView.swift in Sources */,
+				AA1100000000000000000B05 /* ProfileView.swift in Sources */,
+				AA1100000000000000000B06 /* EpisodesView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		877A6BA951A2EA0025A2ABE8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.9;
+			};
+			name = Debug;
+		};
+		959134B361DD7E21ADEA3164 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.9;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		1E0DDAF384B911BF23BC77ED /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_BITCODE = NO;
+				INFOPLIST_FILE = Anixia/Resources/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 11.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.anixia.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A1EFC270D4D6011185E1BD4D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_BITCODE = NO;
+				INFOPLIST_FILE = Anixia/Resources/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 11.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.anixia.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		12D04D787E90C9B967248BFD /* Build configuration list for PBXProject "Anixia" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				877A6BA951A2EA0025A2ABE8 /* Debug */,
+				959134B361DD7E21ADEA3164 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7ADE71700E9404B10E13B577 /* Build configuration list for PBXNativeTarget "Anixia" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1E0DDAF384B911BF23BC77ED /* Debug */,
+				A1EFC270D4D6011185E1BD4D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		E8849D83BEF24D2D88D5FB97 /* XCLocalSwiftPackageReference "Packages/AnixCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/AnixCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B4FDD0B76C7622C6F1498712 /* AnixCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E8849D83BEF24D2D88D5FB97 /* XCLocalSwiftPackageReference "Packages/AnixCore" */;
+			productName = AnixCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A5F1867541A8F9255F7795F4 /* Project object */;
+}
