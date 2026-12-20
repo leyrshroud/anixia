@@ -1,0 +1,232 @@
+import Foundation
+
+public struct Voiceover: Codable, Identifiable, Hashable, Sendable {
+    public let id: Int
+    public let name: String
+    public let icon: String
+    public let workers: String
+    public let isSub: Bool
+    public let pinned: Bool
+    public let episodesCount: Int
+    public let quality: Int
+    public let viewCount: Int
+
+    public init(
+        id: Int,
+        name: String = "",
+        icon: String = "",
+        workers: String = "",
+        isSub: Bool = false,
+        pinned: Bool = false,
+        episodesCount: Int = 0,
+        quality: Int = 0,
+        viewCount: Int = 0
+    ) {
+        self.id = id
+        self.name = name
+        self.icon = icon
+        self.workers = workers
+        self.isSub = isSub
+        self.pinned = pinned
+        self.episodesCount = episodesCount
+        self.quality = quality
+        self.viewCount = viewCount
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, icon, workers, pinned, quality
+        case isSub = "is_sub"
+        case episodesCount = "episodes_count"
+        case viewCount = "view_count"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = c.decodeLossyInt(forKey: .id)
+        self.name = c.decodeLossyString(forKey: .name)
+        self.icon = c.decodeLossyString(forKey: .icon)
+        self.workers = c.decodeLossyString(forKey: .workers)
+        self.isSub = c.decodeLossyBool(forKey: .isSub)
+        self.pinned = c.decodeLossyBool(forKey: .pinned)
+        self.episodesCount = c.decodeLossyInt(forKey: .episodesCount)
+        self.quality = c.decodeLossyInt(forKey: .quality)
+        self.viewCount = c.decodeLossyInt(forKey: .viewCount)
+    }
+}
+
+public struct EpisodeSource: Codable, Identifiable, Hashable, Sendable {
+    public let id: Int
+    public let name: String
+    public let episodesCount: Int
+    public let quality: Int
+    public let type: Voiceover?
+    public let isDownloadDisabled: Bool
+
+    public init(
+        id: Int,
+        name: String = "",
+        episodesCount: Int = 0,
+        quality: Int = 0,
+        type: Voiceover? = nil,
+        isDownloadDisabled: Bool = false
+    ) {
+        self.id = id
+        self.name = name
+        self.episodesCount = episodesCount
+        self.quality = quality
+        self.type = type
+        self.isDownloadDisabled = isDownloadDisabled
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, quality, type
+        case episodesCount = "episodes_count"
+        case isDownloadDisabled = "is_download_disabled"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = c.decodeLossyInt(forKey: .id)
+        self.name = c.decodeLossyString(forKey: .name)
+        self.episodesCount = c.decodeLossyInt(forKey: .episodesCount)
+        self.quality = c.decodeLossyInt(forKey: .quality)
+        self.type = try? c.decodeIfPresent(Voiceover.self, forKey: .type)
+        self.isDownloadDisabled = c.decodeLossyBool(forKey: .isDownloadDisabled)
+    }
+}
+
+public struct Episode: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let position: Int
+    public let name: String
+    public let url: String
+    public let iframe: Bool
+    public let isFiller: Bool
+    public var isWatched: Bool
+    public let addedDate: Int
+    public let playbackPosition: Int
+    public let releaseId: Int
+    public let sourceId: Int
+    public let quality: Int
+
+    public init(
+        id: String? = nil,
+        position: Int,
+        name: String = "",
+        url: String = "",
+        iframe: Bool = false,
+        isFiller: Bool = false,
+        isWatched: Bool = false,
+        addedDate: Int = 0,
+        playbackPosition: Int = 0,
+        releaseId: Int = 0,
+        sourceId: Int = 0,
+        quality: Int = 0
+    ) {
+        self.position = position
+        self.name = name
+        self.url = url
+        self.iframe = iframe
+        self.isFiller = isFiller
+        self.isWatched = isWatched
+        self.addedDate = addedDate
+        self.playbackPosition = playbackPosition
+        self.releaseId = releaseId
+        self.sourceId = sourceId
+        self.quality = quality
+        self.id = id ?? "\(releaseId)-\(sourceId)-\(position)"
+    }
+
+    public var displayName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "Серия \(position)" : trimmed
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, position, name, url, iframe, quality
+        case isFiller = "is_filler"
+        case isWatched = "is_watched"
+        case addedDate = "added_date"
+        case playbackPosition = "playback_position"
+        case releaseId = "release_id"
+        case sourceId = "source_id"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let pos = c.decodeLossyInt(forKey: .position)
+        let relId = c.decodeLossyInt(forKey: .releaseId)
+        let srcId = c.decodeLossyInt(forKey: .sourceId)
+        self.position = pos
+        self.name = c.decodeLossyString(forKey: .name)
+        self.url = c.decodeLossyString(forKey: .url)
+        self.iframe = c.decodeLossyBool(forKey: .iframe)
+        self.isFiller = c.decodeLossyBool(forKey: .isFiller)
+        self.isWatched = c.decodeLossyBool(forKey: .isWatched)
+        self.addedDate = c.decodeLossyInt(forKey: .addedDate)
+        self.playbackPosition = c.decodeLossyInt(forKey: .playbackPosition)
+        self.releaseId = relId
+        self.sourceId = srcId
+        self.quality = c.decodeLossyInt(forKey: .quality)
+
+        if let intId = try? c.decode(Int.self, forKey: .id) {
+            self.id = String(intId)
+        } else if let strId = try? c.decode(String.self, forKey: .id), !strId.isEmpty {
+            self.id = strId
+        } else {
+            self.id = "\(relId)-\(srcId)-\(pos)"
+        }
+    }
+}
+
+public struct VoiceoversResponse: Decodable, Sendable {
+    public let code: Int
+    public let types: [Voiceover]
+
+    enum CodingKeys: String, CodingKey { case code, types }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.code = c.decodeLossyInt(forKey: .code)
+        self.types = (try? c.decode([Voiceover].self, forKey: .types)) ?? []
+    }
+}
+
+public struct SourcesResponse: Decodable, Sendable {
+    public let code: Int
+    public let sources: [EpisodeSource]
+
+    enum CodingKeys: String, CodingKey { case code, sources }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.code = c.decodeLossyInt(forKey: .code)
+        self.sources = (try? c.decode([EpisodeSource].self, forKey: .sources)) ?? []
+    }
+}
+
+public struct EpisodesResponse: Decodable, Sendable {
+    public let code: Int
+    public let episodes: [Episode]
+
+    enum CodingKeys: String, CodingKey { case code, episodes }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.code = c.decodeLossyInt(forKey: .code)
+        self.episodes = (try? c.decode([Episode].self, forKey: .episodes)) ?? []
+    }
+}
+
+public struct EpisodeTargetResponse: Decodable, Sendable {
+    public let code: Int
+    public let episode: Episode?
+
+    enum CodingKeys: String, CodingKey { case code, episode }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.code = c.decodeLossyInt(forKey: .code)
+        self.episode = try? c.decodeIfPresent(Episode.self, forKey: .episode)
+    }
+}
