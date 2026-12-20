@@ -1,7 +1,7 @@
 import SwiftUI
 import AnixCore
 
-/// Official Anixart v11 Search modal (`fragment_search.xml`).
+/// Search modal.
 struct SearchView: View {
     @EnvironmentObject private var appState: AppState
     @Environment(\.dismiss) private var dismiss
@@ -11,7 +11,6 @@ struct SearchView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Top search bar header
             HStack(spacing: 10) {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")

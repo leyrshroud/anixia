@@ -345,7 +345,7 @@ public struct CommentAddRequest: Encodable, Sendable {
         self.replyToProfileId = replyToProfileId
     }
 
-    // Anixart v2 expects camelCase keys explicitly.
+    // The server expects camelCase keys in this body.
     enum CodingKeys: String, CodingKey {
         case message
         case spoiler

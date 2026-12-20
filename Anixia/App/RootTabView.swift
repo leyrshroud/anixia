@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import AnixCore
 
-/// Official Anixart v11 phone shell: four independent `NavigationStack`s kept alive in a
+/// Phone shell: four independent `NavigationStack`s kept alive in a
 /// `ZStack`, a floating capsule dock + separate Search FAB that hides on pushed screens,
 /// and every global sheet / full-screen cover.
 struct RootTabView: View {

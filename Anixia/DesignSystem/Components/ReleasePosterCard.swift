@@ -1,11 +1,11 @@
 import SwiftUI
 import AnixCore
 
-// MARK: - Poster card (`item_release_card.xml`)
+// MARK: - Poster card
 
-/// Official v11 grid card: clean 2:3 poster (radius 16, hairline rim, **no rating chip**),
-/// optional status bubble overlapping the poster's bottom edge, 2-line title and a
-/// `12 эп · 4.7` subtitle with a tiny gold star only for favorites.
+/// Grid card: 2:3 poster (radius 16, hairline rim, no rating chip), an optional status
+/// bubble overlapping the poster's bottom edge, a 2-line title and a `12 эп · 4.7`
+/// subtitle with a small gold star only for favorites.
 struct ReleasePosterCard: View {
     let release: Release
     var width: CGFloat? = nil
@@ -71,10 +71,10 @@ struct ReleaseCardLink: View {
     }
 }
 
-// MARK: - List row (`item_release.xml`)
+// MARK: - List row
 
-/// «Списком» row from the official v11 list mode: `104×156` poster with the status bubble,
-/// 2-line title, `episodes · rating ★` line and up to 4 lines of description.
+/// «Списком» row: `104×156` poster with the status bubble, 2-line title,
+/// `episodes · rating ★` line and up to 4 lines of description.
 struct ReleaseListRow: View {
     let release: Release
 

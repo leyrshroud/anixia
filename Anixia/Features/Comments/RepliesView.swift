@@ -126,7 +126,7 @@ final class RepliesViewModel: ObservableObject {
     }
 }
 
-/// Threaded comment replies screen (`fragment_replies.xml`).
+/// Threaded comment replies screen.
 struct RepliesView: View {
     let context: RepliesRouteContext
 

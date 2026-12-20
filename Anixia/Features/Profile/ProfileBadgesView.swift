@@ -8,7 +8,7 @@ import AnixCore
 /// the badge set next to the nickname, and the actions on them.
 @MainActor
 final class ProfileBadgesStore: ObservableObject {
-    /// Anixart v11 allows up to three badges on the showcase.
+    /// The server allows up to three badges on the showcase.
     static let showcaseLimit = 3
 
     let profileId: Int
@@ -51,7 +51,7 @@ final class ProfileBadgesStore: ObservableObject {
             showcased = res.showcased
             sections = res.sections.filter { !$0.content.isEmpty || $0.count > 0 }
             totalCount = max(res.totalCount, sections.reduce(0) { $0 + $1.count })
-            // Like v11, the selected badge is the profile's `badge`; the list's `is_selected`
+            // The selected badge is the profile's `badge`; the list's `is_selected`
             // lags behind after a change, so it only fills in when the profile had none.
             if selectedId == nil && !didChangeSelection,
                let flagged = (res.showcased + res.sections.flatMap(\.content)).first(where: \.isSelected) {
@@ -105,7 +105,7 @@ final class ProfileBadgesStore: ObservableObject {
     /// Set by the last «Установить» / «Снять»: from then on our own state is the truth.
     private(set) var didChangeSelection = false
 
-    /// v11 flow: show the badge at once, send `badge/edit/{id}`, roll back if it fails.
+    /// Optimistic: show the badge at once, send `badge/edit/{id}`, roll back if it fails.
     /// Returns the badge to show next to the nickname.
     @discardableResult
     func select(_ badge: ProfileBadge, client: AnixClient) async throws -> ProfileBadge {
@@ -175,7 +175,7 @@ final class ProfileBadgesStore: ObservableObject {
 
 // MARK: - Rarity
 
-/// Rarity chip of the original badge sheet (`badge_rarity_*`).
+/// Rarity chip of the badge card.
 enum BadgeRarity {
     case common, uncommon, rare, epic, legendary, unknown
 
@@ -282,7 +282,7 @@ struct BadgeTile: View {
                                 lineWidth: isSelected ? 1.5 : 1
                             )
                     )
-                // Anixart v11 draws every tile at full strength: `is_owned` is not part of it.
+                // Every tile is drawn at full strength regardless of `is_owned`.
                 BadgeArtwork(badge: badge)
                     .padding(10)
             }
@@ -347,7 +347,7 @@ struct ProfileBadgesSheet: View {
     /// Opened straight from a tile of the profile tab: show its card on top.
     var initialBadge: ProfileBadge? = nil
     let onBadgeChanged: () -> Void
-    /// The badge next to the nickname changed (nil: removed). Applied locally, like v11.
+    /// The badge next to the nickname changed (nil: removed). Applied locally.
     var onBadgeSelected: (ProfileBadge?) -> Void = { _ in }
     let onOpenRelease: (Int) -> Void
 
@@ -474,7 +474,7 @@ struct ProfileBadgesSheet: View {
         .padding(.trailing, 8)
     }
 
-    // MARK: Comment preview (view_profile_badge_preview)
+    // MARK: Comment preview
 
     private var selectedBadge: ProfileBadge? {
         guard let id = store.selectedId else { return nil }
@@ -585,7 +585,7 @@ struct ProfileBadgesSheet: View {
         .buttonStyle(.plain)
     }
 
-    /// `item_profile_badge_more`: loads the rest of the category in place.
+    /// «Show more» tile: loads the rest of the category in place.
     private func moreTile(_ section: ProfileBadgeSection) -> some View {
         let isLoading = store.loadingSectionIds.contains(section.id)
         return Button {
@@ -644,7 +644,7 @@ struct ProfileBadgesSheet: View {
     }
 }
 
-// MARK: - Badge card (bottom_sheet_profile_badge)
+// MARK: - Badge card
 
 struct BadgeDetailSheet: View {
     let badge: ProfileBadge

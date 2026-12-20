@@ -1,7 +1,7 @@
 import SwiftUI
 import AnixCore
 
-/// Official dark filter sheet. Used both for saving «Моя вкладка»
+/// Filter sheet, used both for saving «Моя вкладка»
 /// (`appState.updateCustomMyTabFilter`) and for ad-hoc filtered browsing.
 struct FiltersSheetView: View {
     let title: String

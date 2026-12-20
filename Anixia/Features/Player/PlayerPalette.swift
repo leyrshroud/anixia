@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Fixed dark player colors mapped onto the official Anixart v11 tokens.
+/// Fixed dark player colours mapped onto the app design tokens.
 struct PlayerPalette {
     let accentSolid = AnixColors.indicatorLabel
     let accentOnSolid = AnixColors.background

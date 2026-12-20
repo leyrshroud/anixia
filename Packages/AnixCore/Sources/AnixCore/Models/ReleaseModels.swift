@@ -814,7 +814,7 @@ public struct Release: Codable, Identifiable, Hashable, Sendable {
         return status?.name ?? ""
     }
 
-    /// Matches original Anixart poster card subtitle: e.g. "29 из 52 эп. · 4.8 ★" or "184 из 202 эп.".
+    /// Poster card subtitle, e.g. "29 из 52 эп. · 4.8 ★" or "184 из 202 эп.".
     public var cardFactsText: String {
         let base: String
         if let total = episodesTotal, total > 0 {

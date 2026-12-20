@@ -649,7 +649,7 @@ struct AdvancedSettingsView: View {
         .anixToast($toast)
     }
 
-    /// «Автоматически» tells whether the mirrors are in use right now, like Anixart's summary.
+    /// «Автоматически» tells whether the mirrors are in use right now.
     private var alternativeConnectionChoices: [SettingsChoice<AlternativeConnectionMode>] {
         let autoState = connection.mode == .auto
             ? (connection.isActive ? "Сейчас включено" : "Сейчас отключено")

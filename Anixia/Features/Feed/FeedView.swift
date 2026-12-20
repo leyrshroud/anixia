@@ -201,7 +201,7 @@ final class FeedViewModel: ObservableObject {
     }
 }
 
-/// Official Anixart v11 «Лента» tab (`fragment_feed_tabs.xml` + `item_feed_filter_date.xml` + `item_article_preview.xml`).
+/// «Лента» tab: the personal feed, fresh posts and the user's channels.
 struct FeedView: View {
     let reselectSignal: Int
 
@@ -362,7 +362,7 @@ struct FeedView: View {
         .anixToast($viewModel.toast)
     }
 
-    // MARK: - Compact Left-Aligned Capsule Tab Bar (`fragment_feed_tabs.xml`)
+    // MARK: - Tab bar
 
     private var feedTabsBar: some View {
         HStack {
@@ -669,7 +669,6 @@ struct FeedView: View {
                 .padding(.top, 16)
             } else if viewModel.ownChannels.isEmpty {
                 VStack(spacing: 14) {
-                    // The original Anixart mascot (`item_own_channels_empty`).
                     Image("OwnChannelsEmpty")
                         .resizable()
                         .interpolation(.high)
@@ -916,7 +915,7 @@ private struct FeedArticlesList: View {
     }
 }
 
-// MARK: - Feed Post Card (`item_article_preview.xml`, exact match to Screenshot #2)
+// MARK: - Feed post card
 
 private struct FeedPostCard: View {
     let article: FeedArticle
@@ -939,7 +938,6 @@ private struct FeedPostCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // Header
             HStack(spacing: 10) {
                 Button(action: onOpenChannel) {
                     HStack(spacing: 10) {
@@ -1044,7 +1042,7 @@ private struct FeedPostCard: View {
             }
             .padding(.horizontal, 16)
 
-            // Body (inline rich EditorJS blocks)
+            // Body: inline EditorJS blocks.
             VStack(alignment: .leading, spacing: 8) {
                 if article.blocks.isEmpty {
                     if !article.title.isEmpty {
@@ -1089,7 +1087,6 @@ private struct FeedPostCard: View {
                 onOpenArticle()
             }
 
-            // Signed author line
             if article.isSigned, let author = article.author, !author.login.isEmpty {
                 Button {
                     if author.id > 0 {
@@ -1175,7 +1172,6 @@ private struct FeedPostCard: View {
             }
             .padding(.horizontal, 16)
 
-            // Popular comment preview
             if let pop = article.popularComment, !pop.message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Button {
                     Haptics.tap()
@@ -1202,7 +1198,7 @@ private struct FeedPostCard: View {
     }
 }
 
-// MARK: - Channel Row (`item_channel.xml`)
+// MARK: - Channel row
 
 private struct ChannelRowView: View {
     let channel: FeedChannel
@@ -1401,7 +1397,6 @@ private struct ChannelDetailSheet: View {
                 await paginator.refresh(client: appState.client)
             }
 
-            // Floating close button
             HStack {
                 Spacer()
                 Button {

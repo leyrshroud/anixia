@@ -1,7 +1,7 @@
 import Foundation
 import AnixCore
 
-/// Tabs of «Закладки» matching official Anixart v11 (`fragment_bookmark_tabs.xml`).
+/// Tabs of «Закладки».
 enum BookmarkTab: String, CaseIterable, Identifiable, Hashable {
     case collections
     case history
@@ -59,7 +59,7 @@ enum BookmarkTab: String, CaseIterable, Identifiable, Hashable {
 }
 
 extension BookmarkSortType {
-    /// Compact label matching official `item_extra_bookmarks.xml` pill (`По добавлению`, `По году`, `По названию`).
+    /// Compact label for the sort pill (`По добавлению`, `По году`, `По названию`).
     var shortTitle: String {
         switch self {
         case .newToOldAddTime, .oldToNewAddTime: return "По добавлению"
@@ -131,12 +131,12 @@ final class ListsViewModel: ObservableObject {
                 return try await client.randomProfileListRelease(profileId: profileId, status: status, extendedMode: true)
             }
         } catch {
-            // Fall through to local random pick from loaded items
+            // Fall back to a random pick from the loaded items.
         }
         return paginator(for: tab).items.randomElement()
     }
 
-    // MARK: Long-press actions (Anixart v11 texts)
+    // MARK: Long-press actions
 
     /// Removes the release from the tab's list: history, favorites or a status list.
     /// Returns the toast text; throws (and puts the card back) when the server refuses.

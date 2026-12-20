@@ -1,8 +1,7 @@
 import SwiftUI
 import AnixCore
 
-/// Official Anixart v11 Release Detail screen (matches screenshots #3 & #5).
-/// Keeps our existing Comments block style intact as requested.
+/// Release page: hero with the watch control, the info sections, comments and recommendations.
 struct ReleaseDetailView: View {
     let releaseId: Int
 
@@ -55,42 +54,32 @@ private struct ReleaseDetailScreen: View {
                         heroSection(release)
 
                         VStack(alignment: .leading, spacing: 24) {
-                            // Notice banner for upcoming / special notes (screenshot #5)
                             if let note = effectiveNote(release) {
                                 noticeBanner(note, release: release)
                             }
 
-                            // Description (no header) + wrapped lowercase genre chips
                             descriptionAndGenresSection(release)
 
-                            // Кадры
                             if !release.screenshotImages.isEmpty {
                                 screenshotsSection(release)
                             }
 
-                            // Видео bento tiles (screenshot #3)
                             if hasVideos(release) {
                                 videosSection(release)
                             }
 
-                            // Франшиза vertical timeline card (screenshot #5)
                             if !release.relatedReleases.isEmpty {
                                 franchiseTimelineSection(release)
                             }
 
-                            // Оценки и списки / Списки (connected segments)
                             ratingsAndListsSection(release)
 
-                            // Подробности (connected rows)
                             detailsSection(release)
 
-                            // В коллекциях / Добавить в свою коллекцию (connected 2-row card)
                             collectionsCardSection(release)
 
-                            // Комментарии — EXACT existing style preserved
                             commentsPreviewSection(release)
 
-                            // Рекомендуем также
                             if !release.recommendedReleases.isEmpty {
                                 recommendationsSection(release)
                             }
@@ -237,7 +226,7 @@ private struct ReleaseDetailScreen: View {
         .padding(.top, 8)
     }
 
-    // MARK: - Hero (Screenshots #3 & #5)
+    // MARK: - Hero
 
     private func heroSection(_ release: Release) -> some View {
         ZStack(alignment: .top) {
@@ -323,17 +312,14 @@ private struct ReleaseDetailScreen: View {
                     .buttonStyle(.plain)
                 }
 
-                // Adaptive facts row
                 factsRow(release)
                     .padding(.top, 14)
                     .padding(.horizontal, AnixLayout.horizontalPadding)
 
-                // Watch button / «Скоро» pill
                 watchControl(release)
                     .padding(.top, 16)
                     .padding(.horizontal, AnixLayout.horizontalPadding)
 
-                // 4 equal action tiles
                 actionTiles(release)
                     .padding(.top, 12)
                     .padding(.horizontal, AnixLayout.horizontalPadding)
@@ -439,12 +425,12 @@ private struct ReleaseDetailScreen: View {
         return !cat.isEmpty ? cat : (status.isEmpty ? "релиз" : status)
     }
 
-    // MARK: - Watch Control (Exact Official Behavior!)
+    // MARK: - Watch control
 
     @ViewBuilder
     private func watchControl(_ release: Release) -> some View {
         if viewModel.isUpcoming {
-            // Official upcoming button: dark pill «⏱ Скоро»
+            // Upcoming release: a dark «⏱ Скоро» pill instead of the watch button.
             Button {
                 Haptics.tap()
                 if let note = effectiveNote(release) {
@@ -525,9 +511,8 @@ private struct ReleaseDetailScreen: View {
         }
     }
 
-    /// Official Anixart behavior:
-    /// - If user has already started watching (local progress or server lastViewEpisode): resume immediately!
-    /// - Otherwise: push `EpisodesView` at Step 1 («Выберите вариант») so they pick their voiceover/subtitles.
+    /// Resumes right away if the user has started watching (local progress or the server's
+    /// `lastViewEpisode`); otherwise opens `EpisodesView` at the voiceover step («Выберите вариант»).
     private func handleWatchButtonTap(_ release: Release) {
         if let local = viewModel.localProgress {
             Task {
@@ -577,7 +562,7 @@ private struct ReleaseDetailScreen: View {
         return nil
     }
 
-    // MARK: - 4 Equal Action Tiles (Bookmark icon matches screenshots #3 & #5!)
+    // MARK: - Action tiles
 
     private func actionTiles(_ release: Release) -> some View {
         let bm = viewModel.bookmark
@@ -663,7 +648,7 @@ private struct ReleaseDetailScreen: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - Notice Banner (`item_release_notice.xml`, screenshot #5)
+    // MARK: - Notice banner
 
     private func effectiveNote(_ release: Release) -> String? {
         if let note = release.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
@@ -701,7 +686,7 @@ private struct ReleaseDetailScreen: View {
             .padding(.horizontal, AnixLayout.horizontalPadding)
     }
 
-    // MARK: - Description (NO title header) + Wrapped Genre Chips
+    // MARK: - Description and genre chips
 
     private func descriptionAndGenresSection(_ release: Release) -> some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -781,7 +766,7 @@ private struct ReleaseDetailScreen: View {
         }
     }
 
-    // MARK: - Видео Bento Tiles (Screenshot #3)
+    // MARK: - Видео
 
     private func hasVideos(_ release: Release) -> Bool {
         !release.videoBanners.isEmpty || !viewModel.videoBlocks.isEmpty
@@ -859,7 +844,7 @@ private struct ReleaseDetailScreen: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - Франшиза Vertical Timeline Card (Screenshot #5)
+    // MARK: - Франшиза
 
     private func franchiseTimelineSection(_ release: Release) -> some View {
         let all = release.relatedReleases
@@ -875,7 +860,7 @@ private struct ReleaseDetailScreen: View {
                     let isLast = idx == visible.count - 1 && !hasMore
                     NavigationLink(value: AppRoute.release(item.id)) {
                         HStack(spacing: 0) {
-                            // Vertical timeline rail + dot
+                            // Timeline rail with a dot
                             ZStack {
                                 VStack(spacing: 0) {
                                     Rectangle()
@@ -963,7 +948,7 @@ private struct ReleaseDetailScreen: View {
         }
     }
 
-    // MARK: - Оценки и списки / Списки (Connected Segments — Screenshots #3 & #5)
+    // MARK: - Оценки и списки
 
     private func ratingsAndListsSection(_ release: Release) -> some View {
         let hasVotes = release.voteCount > 0 && !viewModel.isUpcoming
@@ -982,7 +967,7 @@ private struct ReleaseDetailScreen: View {
 
             VStack(spacing: 2) {
                 if hasVotes {
-                    // Segment 1: Large split grade + 5-to-1 bars
+                    // Split grade and 5-to-1 vote bars
                     HStack(alignment: .center, spacing: 20) {
                         VStack(alignment: .leading, spacing: 4) {
                             splitGradeText(release.grade)
@@ -1019,7 +1004,7 @@ private struct ReleaseDetailScreen: View {
                         in: CornerRadiiRectangle(topLeading: 16, topTrailing: 16, bottomLeading: 4, bottomTrailing: 4)
                     )
 
-                    // Segment 2: Interactive inline «Ваша оценка» + 5 stars
+                    // Inline «Ваша оценка» stars
                     HStack {
                         Text("Ваша оценка")
                             .font(.system(size: 15, weight: .medium))
@@ -1045,7 +1030,7 @@ private struct ReleaseDetailScreen: View {
                     .background(AnixColors.card, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                 }
 
-                // Final segment: «В списках у людей»
+                // «В списках у людей»
                 if listTotal > 0 {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
@@ -1058,7 +1043,6 @@ private struct ReleaseDetailScreen: View {
                                 .foregroundStyle(AnixColors.textSecondary)
                         }
 
-                        // Horizontal 5-color bar
                         AnixListDistributionBar(
                             watching: release.watchingCount,
                             inPlans: release.planCount,
@@ -1068,7 +1052,7 @@ private struct ReleaseDetailScreen: View {
                             showsLegend: false
                         )
 
-                        // Only non-zero statuses in compact 2-column legend
+                        // Legend: only non-zero statuses, in two columns
                         let nonZero: [(BookmarkType, Int)] = [
                             (.watching, release.watchingCount),
                             (.inPlans, release.planCount),
@@ -1124,7 +1108,7 @@ private struct ReleaseDetailScreen: View {
         }
     }
 
-    // MARK: - Подробности (Connected Rows — Screenshots #3 & #5)
+    // MARK: - Подробности
 
     private func detailsSection(_ release: Release) -> some View {
         let rows = buildDetailRows(release)
@@ -1226,7 +1210,7 @@ private struct ReleaseDetailScreen: View {
         return rows
     }
 
-    // MARK: - В коллекциях / Добавить в свою коллекцию (Screenshots #3 & #5)
+    // MARK: - Collections
 
     private func collectionsCardSection(_ release: Release) -> some View {
         VStack(spacing: 2) {
@@ -1282,7 +1266,7 @@ private struct ReleaseDetailScreen: View {
         .padding(.horizontal, AnixLayout.horizontalPadding)
     }
 
-    // MARK: - Комментарии Preview (EXACT existing style kept!)
+    // MARK: - Comments preview
 
     private func commentsPreviewSection(_ release: Release) -> some View {
         let count = max(viewModel.commentsTotalCount, release.commentCount)
@@ -1386,7 +1370,7 @@ private struct ReleaseDetailScreen: View {
         }
     }
 
-    // MARK: - Loading Skeleton
+    // MARK: - Loading skeleton
 
     private var loadingSkeleton: some View {
         VStack(spacing: 18) {
@@ -1414,7 +1398,7 @@ private struct ReleaseDetailScreen: View {
     }
 }
 
-// MARK: - Supporting Views & Sheets
+// MARK: - Supporting views and sheets
 
 struct StarsView: View {
     let rating: Double

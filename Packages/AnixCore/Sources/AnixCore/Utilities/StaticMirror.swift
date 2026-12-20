@@ -1,8 +1,8 @@
 import Foundation
 
-/// «Альтернативное соединение» of Anixart 11: pictures from the static domain are loaded through
+/// «Альтернативное соединение»: pictures from the static domain are loaded through
 /// mirror hosts (`s.anixmirai.com` → `mirror-s.anixmirai.com`), which some networks let through
-/// when the main ones are blocked. Same rules as `Common` in the Android app.
+/// when the main ones are blocked.
 public enum StaticMirror {
     /// `staticDomain` from `config/toggles`; this is also the app's default.
     public static let defaultStaticDomain = "anixmirai.com"
@@ -47,7 +47,7 @@ public enum AlternativeConnectionMode: Int, CaseIterable, Sendable {
     case on = 1
     case off = 2
 
-    /// `Prefs.isApiAlt`: the forced modes win, «auto» follows `config/urls`.
+    /// The forced modes win; «auto» follows `config/urls`.
     public func isActive(serverRecommends: Bool) -> Bool {
         switch self {
         case .on: return true

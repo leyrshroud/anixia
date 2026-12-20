@@ -100,7 +100,7 @@ final class CommentsViewModel: ObservableObject {
     }
 }
 
-/// Full paginated release comments screen (`fragment_comments.xml`).
+/// Full paginated release comments screen.
 struct CommentsView: View {
     let context: CommentsRouteContext
 

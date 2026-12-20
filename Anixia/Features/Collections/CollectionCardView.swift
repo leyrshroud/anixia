@@ -1,7 +1,7 @@
 import SwiftUI
 import AnixCore
 
-/// Stacked-cover collection card matching official Anixart v11 `item_collection.xml`.
+/// Collection card with a stacked-cover look.
 struct CollectionCardView: View {
     let collection: AnimeCollection
     var width: CGFloat? = nil

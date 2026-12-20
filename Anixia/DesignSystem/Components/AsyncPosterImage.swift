@@ -96,7 +96,7 @@ struct AnimatedUIImageView: UIViewRepresentable {
     }
 }
 
-/// Muted seamlessly looping MP4/MOV/WebM video view for official Anixart v11 `avatar_animation` and `cover_animation`.
+/// Muted, seamlessly looping MP4/MOV/WebM video for animated avatars and covers (`avatar_animation`, `cover_animation`).
 /// Uses `WKWebView` for `.webm` (which `AVPlayer` cannot decode natively on iOS) and `AVQueuePlayer` for MP4/MOV/M4V.
 struct LoopVideoView: View {
     let urlString: String

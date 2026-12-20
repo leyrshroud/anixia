@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import AnixCore
 
-// MARK: - Shared EditorJS Block Renderer & HTML Helper
+// MARK: - Shared EditorJS block renderer and HTML helper
 
 enum FeedHTML {
     static func decodeEntities(_ input: String) -> String {
@@ -104,7 +104,7 @@ enum FeedDateFormatter {
         "июл.", "авг.", "сен.", "окт.", "ноя.", "дек.",
     ]
 
-    /// Formats feed post dates like Screenshot #2: `вчера в 14:45`, `сегодня в 09:12`, `15 дек. в 18:20`.
+    /// Formats feed post dates: `вчера в 14:45`, `сегодня в 09:12`, `15 дек. в 18:20`.
     static func articleTimestamp(_ timestamp: Int) -> String {
         guard timestamp > 0 else { return "" }
         let date = Date(timeIntervalSince1970: TimeInterval(timestamp))
@@ -307,7 +307,7 @@ struct FeedBlockRenderer: View {
     }
 }
 
-// MARK: - Full Article + Comments Screen
+// MARK: - Full article and comments screen
 
 @MainActor
 private final class ArticleCommentsViewModel: ObservableObject {

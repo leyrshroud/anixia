@@ -15,7 +15,7 @@ import MachO
 /// - **MetricKit.** iOS hands over its own crash diagnostics on a later launch; they are added too.
 ///
 /// On the next launch a non-empty marker becomes a readable report, shown in a sheet
-/// («Скопировать» / «Поделиться») and kept under Настройки → Расширенные.
+/// («Скопировать» / «Поделиться») and kept under Настройки → Дополнительно.
 final class CrashReporter: NSObject, ObservableObject {
     static let shared = CrashReporter()
 
@@ -79,7 +79,7 @@ final class CrashReporter: NSObject, ObservableObject {
         Self.breadcrumb("Запуск \(Self.appVersion) · iOS \(Self.systemVersion) · \(Self.deviceModel)")
     }
 
-    /// The last saved report (Настройки → Расширенные), if any.
+    /// The last saved report (Настройки → Дополнительно), if any.
     var lastReport: Report? {
         guard let text = try? String(contentsOf: Self.lastReportURL, encoding: .utf8), !text.isEmpty else { return nil }
         let date = (try? FileManager.default.attributesOfItem(atPath: Self.lastReportURL.path)[.modificationDate] as? Date) ?? Date()

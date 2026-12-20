@@ -2,11 +2,11 @@ import SwiftUI
 import UIKit
 import AnixCore
 
-// MARK: - Dynamic Profile Showcase Theme (`ThemedContainerLayout`)
+// MARK: - Profile showcase theme
 
 /// Renders either the profile's server-assigned theme (`theme_enabled == true`: gradient, background image,
 /// tilted/staggered icon watermark grid, optional drift animation) or a subtle genre-driven fallback theme
-/// derived from `profile.preferredGenres.first` so the showcase band matches Anixart v11 screenshots #1 & #2.
+/// derived from `profile.preferredGenres.first`.
 struct ProfileThemeBackground: View {
     let spec: ShowcaseThemeSpec
     /// Colour under the theme: the showcase band, or an announcement card's surface.
@@ -232,7 +232,7 @@ struct ProfileThemeBackground: View {
 
 // MARK: - Theme fields
 
-/// Showcase theme fields, shared by profiles and announcement cards (`ThemedContainerLayout`).
+/// Showcase theme fields, shared by profiles and announcement cards.
 struct ShowcaseThemeSpec {
     var enabled: Bool
     var gradientStartColor: String?
@@ -291,7 +291,7 @@ struct ShowcaseThemeSpec {
     }
 }
 
-// MARK: - Genre Fallback Styles
+// MARK: - Genre fallback styles
 
 private struct GenreThemeStyle {
     let startColor: Color
@@ -360,7 +360,7 @@ private struct GenreThemeStyle {
     }
 }
 
-// MARK: - Showcase Settings & Theme Picker Sheet (`bottom_sheet_profile_showcase_settings.xml`)
+// MARK: - Showcase settings and theme picker sheet
 
 struct ProfileShowcaseSettingsSheet: View {
     let onThemeChanged: () async -> Void

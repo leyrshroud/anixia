@@ -1,8 +1,7 @@
 import SwiftUI
 import AnixCore
 
-/// «Настройки»: every group of the Anixart v11 preferences, rebuilt as a modern iOS
-/// settings hub — account card, card groups, one pushed page per section.
+/// «Настройки»: the settings hub with an account card, grouped cards and one pushed page per section.
 struct SettingsView: View {
     @EnvironmentObject private var appState: AppState
     @Environment(\.anixNavigator) private var navigator

@@ -330,7 +330,6 @@ public final class PlayerController: ObservableObject {
             }
         }
 
-        // Skip marks
         if let marks = skipMarks {
             if let op = marks.opening, op.contains(seconds) {
                 if (appState?.settings.player.autoSkipOpening ?? false),
@@ -348,7 +347,6 @@ public final class PlayerController: ObservableObject {
             }
         }
 
-        // Auto-mark watched at >= 85%
         if duration > 30, seconds / duration >= 0.85,
            !markedWatchedForEpisodeIndices.contains(currentEpisodeIndex) {
             markCurrentEpisodeWatched()

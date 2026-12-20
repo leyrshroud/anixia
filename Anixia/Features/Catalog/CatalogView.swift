@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 import AnixCore
 
-/// «Главная» — official Home screen: shared header, floating tabs bar with a leading
-/// filter button, customizable «Моя вкладка» (`custom_tab_info.xml`), and a 3-column `ReleasePosterCard` grid.
+/// «Главная»: shared header, floating tab bar with a leading filter button,
+/// customizable «Моя вкладка», and a 3-column `ReleasePosterCard` grid.
 struct CatalogView: View {
     let reselectSignal: Int
 
@@ -200,7 +200,7 @@ struct CatalogView: View {
         .anixToast($toast, bottomPadding: appState.dockContentInset + 12)
     }
 
-    // MARK: - Announcements (`BulletinsUiController`)
+    // MARK: - Announcements
 
     private func dismiss(_ bulletin: Bulletin) {
         withAnimation(.easeInOut(duration: 0.25)) {
@@ -208,7 +208,7 @@ struct CatalogView: View {
         }
     }
 
-    /// Card or button tap, the same eight action types as Anixart.
+    /// Card or button tap; the server sends one of eight action types.
     private func perform(_ action: Bulletin.Action, from bulletin: Bulletin) {
         let value = action.value.trimmingCharacters(in: .whitespacesAndNewlines)
         switch action.type {
@@ -287,13 +287,12 @@ struct CatalogView: View {
         }
     }
 
-    // MARK: - «Это ваша вкладка» Onboarding (`custom_tab_info.xml`)
+    // MARK: - «Это ваша вкладка» onboarding
 
     private var myTabOnboarding: some View {
         VStack(spacing: 0) {
             Spacer()
 
-            // Original `custom_tab_info.xml`: looping Lottie `raw/sticker_6`, 220dp tall.
             AnixLottieView(name: "my-tab-sticker")
                 .frame(width: 236, height: 220)
                 .accessibilityHidden(true)
@@ -330,7 +329,7 @@ struct CatalogView: View {
         .padding(.horizontal, 32)
     }
 
-    // MARK: - Configured «Моя вкладка» Active Filter Summary Bar
+    // MARK: - «Моя вкладка» filter summary bar
 
     private var myTabConfiguredBar: some View {
         let chips = activeFilterChips(for: appState.customMyTabFilter)

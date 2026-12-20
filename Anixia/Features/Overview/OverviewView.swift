@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import AnixCore
 
-/// «Обзор» (`fragment_discover.xml`): Интересное, super menu, Сейчас смотрят, Обсуждаемое сегодня,
+/// «Обзор»: Интересное, super menu, Сейчас смотрят, Обсуждаемое сегодня,
 /// Коллекции недели, Комментарии недели and Рекомендации.
 struct OverviewView: View {
     let reselectSignal: Int
@@ -89,7 +89,7 @@ struct OverviewView: View {
         }
     }
 
-    // MARK: Интересное (`item_discover_interesting.xml`)
+    // MARK: Интересное
 
     private var interestingSection: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -123,7 +123,7 @@ struct OverviewView: View {
         }
     }
 
-    // MARK: Super menu (`discover_super_menu.xml`)
+    // MARK: Super menu
 
     private var superMenu: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -208,7 +208,7 @@ struct OverviewView: View {
         }
     }
 
-    // MARK: Обсуждаемое сегодня (`item_discover_discuss.xml`)
+    // MARK: Обсуждаемое сегодня
 
     private var discussingSection: some View {
         let rows = Array(viewModel.discussing.prefix(5))
@@ -478,9 +478,9 @@ struct InterestingCard: View {
     }
 }
 
-// MARK: - Weekly comment card (`item_comment_card.xml`)
+// MARK: - Weekly comment card
 
-/// Official v11 `280pt` comment card: 40pt avatar + login + «к релизу Title ›», 4-line text,
+/// `280pt` comment card: 40pt avatar + login + «к релизу Title ›», 4-line text,
 /// relative date on bottom-left and `+N` vote pill on bottom-right.
 struct WeeklyCommentCard: View {
     let comment: ReleaseComment

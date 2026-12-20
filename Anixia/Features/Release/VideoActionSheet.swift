@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import AnixCore
 
-/// Official Anixart v11 bottom sheet for video actions (matches Screenshots #1 & #2).
+/// Bottom sheet with actions for a release video.
 struct VideoActionSheet: View {
     let video: ReleaseVideoItem
     var fallbackReleaseId: Int = 0
@@ -41,7 +41,6 @@ struct VideoActionSheet: View {
             AnixSheetGrip()
                 .frame(maxWidth: .infinity)
 
-            // Video metadata header
             VStack(alignment: .leading, spacing: 4) {
                 Text(video.title)
                     .font(.system(size: 16, weight: .bold))
@@ -77,7 +76,6 @@ struct VideoActionSheet: View {
                 .fill(AnixColors.border)
                 .frame(height: 1)
 
-            // Actions list
             VStack(spacing: 0) {
                 if resolvedReleaseId > 0, let onGoToRelease {
                     actionRow(systemName: "info.circle", title: "Перейти к релизу") {
@@ -139,7 +137,6 @@ struct VideoActionSheet: View {
 
             Spacer(minLength: 8)
 
-            // Bottom close pill
             Button {
                 Haptics.tap()
                 dismiss()

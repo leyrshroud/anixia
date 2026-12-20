@@ -1,7 +1,7 @@
 import SwiftUI
 import AnixCore
 
-/// Dedicated Collections Hub screen pushed from Discover's «Коллекции» tile.
+/// Collections hub, pushed from the «Коллекции» tile in Discover.
 struct CollectionsHubView: View {
     @EnvironmentObject private var appState: AppState
     @Environment(\.anixNavigator) private var navigator

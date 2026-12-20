@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import Lottie
 
-/// Lottie animation from the app bundle (the original Anixart stickers) or from a URL
+/// Lottie animation from the app bundle (stickers) or from a URL
 /// (animated profile badges, `.json` or `.lottie`). Loops by default; honours
 /// «Экономия ресурсов» and Reduce Motion by holding the first frame instead of playing.
 struct AnixLottieView: UIViewRepresentable {

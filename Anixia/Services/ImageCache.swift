@@ -113,8 +113,8 @@ public final class RemoteImageLoader: ObservableObject {
         let mayFallBack = primary == url && connection.canFallBack(for: url)
         task = Task { [weak self] in
             var decoded = await Self.fetch(primary, timeout: mayFallBack ? 8 : 15)
-            // The picture server may be blocked in this network: try its mirror, like Anixart's
-            // «Альтернативное соединение», and keep using mirrors for the rest of the session.
+            // The picture server may be blocked in this network: try its mirror and keep using
+            // mirrors for the rest of the session («Альтернативное соединение»).
             if case .unreachable = decoded, mayFallBack, !Task.isCancelled {
                 let mirror = connection.mirror(of: url)
                 decoded = await Self.fetch(mirror, timeout: 15)

@@ -262,15 +262,15 @@ final class SwipeBackGestureDelegate: NSObject, UIGestureRecognizerDelegate {
     }
 }
 
-// MARK: - Floating dock + Search FAB (`activity_main.xml`, `menu/bottom.xml`)
+// MARK: - Floating dock
 
-/// Floating `56pt` capsule dock with the 4 root tabs and a separate circular Search FAB.
+/// Floating `56pt` capsule dock with the 4 root tabs and a separate trailing search or profile button.
 /// The active tab expands into a `#494458` pill with icon + label; inactive tabs are icon-only.
 struct AnixFloatingDock: View {
     @Binding var selection: RootTab
     /// «Компактный вид меню»: the active tab shows only its icon.
     var isCompact: Bool = false
-    /// Anixia layout: the trailing circle opens the profile instead of search.
+    /// The trailing button shows the avatar and opens the profile instead of search.
     var showsProfile: Bool = false
     var avatarURL: String = ""
     var onReselect: (RootTab) -> Void
@@ -296,7 +296,7 @@ struct AnixFloatingDock: View {
             } label: {
                 Group {
                     if showsProfile {
-                        // Only the avatar itself (the old 44pt size), no glass circle behind it.
+                        // Just the avatar, without a glass circle behind it.
                         AvatarView(urlString: avatarURL, size: 44)
                             .shadow(color: .black.opacity(0.35), radius: 8, y: 3)
                     } else {
@@ -359,7 +359,7 @@ struct AnixFloatingDock: View {
     }
 }
 
-// MARK: - Shared top header (`include_main_header.xml`)
+// MARK: - Shared top header
 
 struct MainHeaderBar: View {
     var onLogoTap: (() -> Void)? = nil
@@ -461,7 +461,7 @@ struct MainHeaderBar: View {
     }
 }
 
-/// Anixia layout: a search «field» in the header (opens the search sheet).
+/// A search «field» in the header that opens the search sheet.
 struct HeaderSearchField: View {
     let onTap: () -> Void
 
@@ -518,7 +518,7 @@ struct DockBottomSpacer: View {
     }
 }
 
-/// Floating card above the dock, as in Anixart v11, in the dock's glass style: poster,
+/// Floating card above the dock, in the dock's glass style: poster,
 /// «Продолжить просмотр», title, `N серия · озвучка`, a thin progress line, play and close.
 /// Tapping the card opens the release; ▶ resumes the episode.
 struct ContinueWatchingCard: View {
@@ -651,7 +651,7 @@ struct ContinueWatchingCard: View {
     }
 }
 
-// MARK: - Floating tabs bar (`fragment_tabs.xml`)
+// MARK: - Floating tabs bar
 
 /// `40pt` `#252525` capsule with an optional leading icon and horizontally scrolling pill tabs.
 struct FloatingTabsBar<Item: Hashable, Leading: View>: View {

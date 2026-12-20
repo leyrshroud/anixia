@@ -1,7 +1,7 @@
 import SwiftUI
 import AnixCore
 
-// MARK: - Date Helper
+// MARK: - Date helper
 
 private enum ProfileDateText {
     static func format(_ timestamp: Int, format: String = "d MMM yyyy") -> String {
@@ -18,7 +18,7 @@ private enum ProfileDateText {
     }
 }
 
-// MARK: - 1. Login Edit Sheet («Никнейм»)
+// MARK: - Login edit sheet («Никнейм»)
 
 struct ProfileLoginEditSheet: View {
     let currentLogin: String
@@ -263,7 +263,7 @@ struct ProfileLoginEditSheet: View {
     }
 }
 
-// MARK: - 2. Blocklist Sheet («Блоклист»)
+// MARK: - Blocklist sheet («Блоклист»)
 
 struct ProfileBlocklistSheet: View {
     @EnvironmentObject private var appState: AppState
@@ -441,7 +441,7 @@ struct ProfileBlocklistSheet: View {
     }
 }
 
-// MARK: - 3. Muted Channels Sheet («Скрытые каналы»)
+// MARK: - Muted channels sheet («Скрытые каналы»)
 
 struct ProfileMutedChannelsSheet: View {
     @EnvironmentObject private var appState: AppState
@@ -568,7 +568,7 @@ struct ProfileMutedChannelsSheet: View {
     }
 }
 
-// MARK: - 4. Email Change Sheet («Email»)
+// MARK: - Email change sheet («Email»)
 
 struct ProfileEmailChangeSheet: View {
     let emailHint: String?
@@ -744,7 +744,7 @@ struct ProfileEmailChangeSheet: View {
     }
 }
 
-// MARK: - 5. Password Change Sheet («Пароль»)
+// MARK: - Password change sheet («Пароль»)
 
 struct ProfilePasswordChangeSheet: View {
     let onPasswordChanged: () -> Void
@@ -842,7 +842,7 @@ struct ProfilePasswordChangeSheet: View {
     }
 }
 
-// MARK: - 6. Account Health Sheet («Здоровье аккаунта»)
+// MARK: - Account health sheet («Здоровье аккаунта»)
 
 struct ProfileHealthSheet: View {
     let isProfileBanned: Bool
@@ -1174,7 +1174,7 @@ struct ProfileHealthSheet: View {
         errorMessage = nil
         defer { isLoading = false }
         // No `async let` in SwiftUI view structs: the Swift runtime aborts with «freed pointer
-        // was not the last allocation» (crash report, 19.12). Plain tasks don't use that allocator.
+        // was not the last allocation». Plain tasks don't use that allocator.
         let client = appState.client
         let statusTask = Task { try await client.profileHealthStatus() }
         let accTask = Task { try? await client.profileAccountEnforcements(page: 0) }
