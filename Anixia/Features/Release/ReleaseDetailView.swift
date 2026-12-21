@@ -848,72 +848,40 @@ private struct ReleaseDetailScreen: View {
 
     private func franchiseTimelineSection(_ release: Release) -> some View {
         let all = release.relatedReleases
-        let visible = isFranchiseExpanded ? all : Array(all.prefix(3))
-        let hasMore = all.count > 3 && !isFranchiseExpanded
+        let total = max(release.relatedCount, all.count)
+        let relatedId = release.related?.id ?? 0
+        // The release payload carries only a few parts; the rest come from `related/{id}`.
+        let opensFullList = relatedId > 0 && total > min(all.count, 3)
+        let visible = (isFranchiseExpanded && !opensFullList) ? all : Array(all.prefix(3))
+        let hasMore = opensFullList || (all.count > 3 && !isFranchiseExpanded)
 
         return VStack(alignment: .leading, spacing: 12) {
-            AnixSectionHeader("Франшиза", count: max(release.relatedCount, all.count))
+            AnixSectionHeader("Франшиза", count: total)
 
             VStack(spacing: 0) {
                 ForEach(Array(visible.enumerated()), id: \.element.id) { idx, item in
-                    let isFirst = idx == 0
-                    let isLast = idx == visible.count - 1 && !hasMore
-                    NavigationLink(value: AppRoute.release(item.id)) {
-                        HStack(spacing: 0) {
-                            // Timeline rail with a dot
-                            ZStack {
-                                VStack(spacing: 0) {
-                                    Rectangle()
-                                        .fill(isFirst ? Color.clear : AnixColors.separator)
-                                        .frame(width: 2)
-                                    Rectangle()
-                                        .fill(isLast ? Color.clear : AnixColors.separator)
-                                        .frame(width: 2)
-                                }
-                                Circle()
-                                    .fill(item.id == release.id ? AnixColors.textPrimary : AnixColors.textSecondary)
-                                    .frame(width: item.id == release.id ? 9 : 6, height: item.id == release.id ? 9 : 6)
-                            }
-                            .frame(width: 34, height: 92)
-
-                            AsyncPosterImage(urlString: item.image)
-                                .frame(width: 48, height: 72)
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .strokeBorder(AnixColors.border, lineWidth: 1)
-                                )
-
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(item.displayTitle)
-                                    .font(.system(size: 15, weight: .medium))
-                                    .foregroundStyle(AnixColors.textPrimary)
-                                    .lineLimit(2)
-                                let meta = [item.category?.name, item.year.isEmpty ? nil : item.year].compactMap { $0 }.joined(separator: " · ")
-                                if !meta.isEmpty {
-                                    Text(meta)
-                                        .font(.system(size: 13))
-                                        .foregroundStyle(AnixColors.textSecondary)
-                                }
-                            }
-                            .padding(.leading, 14)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(AnixColors.textTertiary)
-                                .padding(.trailing, 14)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+                    FranchiseTimelineRow(
+                        release: item,
+                        isCurrent: item.id == release.id,
+                        isFirst: idx == 0,
+                        isLast: idx == visible.count - 1 && !hasMore
+                    )
                 }
 
                 if hasMore {
                     Button {
                         Haptics.tap()
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            isFranchiseExpanded = true
+                        if opensFullList {
+                            navigator.push(.franchise(FranchiseRoute(
+                                relatedId: relatedId,
+                                currentReleaseId: release.id,
+                                name: release.related?.nameRu ?? "",
+                                totalCount: total
+                            )))
+                        } else {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                isFranchiseExpanded = true
+                            }
                         }
                     } label: {
                         HStack(spacing: 0) {
@@ -923,7 +891,7 @@ private struct ReleaseDetailScreen: View {
                             }
                             .frame(width: 34, height: 48)
 
-                            Text("Все \(max(release.relatedCount, all.count)) \(AnixFormat.plural(max(release.relatedCount, all.count), "часть", "части", "частей"))")
+                            Text("Все \(total) \(AnixFormat.plural(total, "часть", "части", "частей"))")
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(AnixColors.textPrimary)
                                 .frame(maxWidth: .infinity, alignment: .leading)

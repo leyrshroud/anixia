@@ -273,6 +273,14 @@ public actor AnixClient {
         )
     }
 
+    /// Every release of a franchise (`Release.related.id`), 25 per page, in chronological order.
+    public func relatedReleases(relatedId: Int, page: Int = 0) async throws -> PageableResponse<Release> {
+        try await sendRequest(
+            path: "/related/\(relatedId)/\(page)",
+            method: "GET"
+        )
+    }
+
     public func discoverDiscussing() async throws -> PageableResponse<Release> {
         try await sendRequest(
             path: "/discover/discussing",
