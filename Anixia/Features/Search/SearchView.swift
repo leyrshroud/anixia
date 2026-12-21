@@ -8,6 +8,7 @@ struct SearchView: View {
     @Environment(\.anixNavigator) private var navigator
     @StateObject private var viewModel = SearchViewModel()
     @FocusState private var isSearchFocused: Bool
+    @State private var showFilters = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -41,8 +42,23 @@ struct SearchView: View {
                         }
                         .buttonStyle(.plain)
                     }
+
+                    Button {
+                        Haptics.tap()
+                        isSearchFocused = false
+                        showFilters = true
+                    } label: {
+                        Image(systemName: "slider.horizontal.3")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(AnixColors.textSecondary)
+                            .frame(width: 32, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Фильтр")
                 }
-                .padding(.horizontal, 14)
+                .padding(.leading, 14)
+                .padding(.trailing, 6)
                 .frame(height: 44)
                 .background(AnixColors.surface, in: Capsule())
                 .overlay(Capsule().strokeBorder(AnixColors.border, lineWidth: 1))
@@ -78,6 +94,12 @@ struct SearchView: View {
         }
         .onChange(of: viewModel.query) { newValue in
             viewModel.queryDidChange(newValue)
+        }
+        .sheet(isPresented: $showFilters) {
+            FiltersSheetView(title: "Фильтр", initial: FilterRequest(sort: .popularDesc)) { filter in
+                navigator.push(.filtered(FilteredListRoute(title: "Фильтр", filter: filter)))
+            }
+            .environmentObject(appState)
         }
     }
 

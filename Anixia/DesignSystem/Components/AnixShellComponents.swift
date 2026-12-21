@@ -61,6 +61,7 @@ enum AppRoute: Hashable {
     case collectionsHub
     case filtered(FilteredListRoute)
     case discoverList(DiscoverListKind)
+    case franchise(FranchiseRoute)
     case schedule
     case profile(Int)
     case profileLists(ProfileListsRoute)
@@ -96,6 +97,9 @@ struct AnixRouteDestination: View {
                 .anixScreen()
         case .discoverList(let kind):
             DiscoverListView(kind: kind)
+                .anixScreen()
+        case .franchise(let route):
+            FranchiseView(route: route)
                 .anixScreen()
         case .schedule:
             ScheduleView()

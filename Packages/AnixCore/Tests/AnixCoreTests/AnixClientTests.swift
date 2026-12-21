@@ -103,6 +103,22 @@ final class AnixClientTests: XCTestCase {
         XCTAssertEqual(query.first { $0.name == "sort" }?.value, "5")
     }
 
+    func testRelatedReleasesUsesFranchisePathAndDecodesPage() async throws {
+        let mock = MockHTTPTransport { req in
+            let json = #"{"code": 0, "content": [{"id": 3077, "title_ru": "Мобильный воин Гандам", "year": "1979"}], "total_count": 68, "total_page_count": 0, "current_page": 2}"#
+                .data(using: .utf8)!
+            return HTTPResponse(statusCode: 200, url: req.url, body: json)
+        }
+        let client = AnixClient(transport: mock)
+        let page = try await client.relatedReleases(relatedId: 122, page: 2)
+        XCTAssertEqual(page.content.map(\.id), [3077])
+        XCTAssertEqual(page.totalCount, 68)
+
+        let req = try XCTUnwrap(mock.lastRequest)
+        XCTAssertEqual(req.method, "GET")
+        XCTAssertEqual(req.url.path, "/related/122/2")
+    }
+
     func testBookmarkListRequiresAuth() async {
         let mock = MockHTTPTransport { req in
             HTTPResponse(statusCode: 200, url: req.url, body: Data("{}".utf8))
