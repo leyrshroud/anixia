@@ -23,6 +23,10 @@ struct ListsView: View {
         Binding(get: { selectedTab }, set: { storedTab = $0.rawValue })
     }
 
+    private func syncHistory(_ revision: Int) {
+        Task { await viewModel.syncHistory(revision: revision, client: appState.client) }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             MainHeaderBar()
@@ -116,6 +120,8 @@ struct ListsView: View {
         .onChange(of: appState.isAuthenticated) { _ in
             viewModel.resetAll()
         }
+        .onAppear { syncHistory(appState.historyRevision) }
+        .onChange(of: appState.historyRevision) { syncHistory($0) }
         .anixToast($toast)
     }
 }
@@ -218,41 +224,55 @@ private struct BookmarkListTabBody: View {
 
     // MARK: Long-press menu
 
-    /// Long press on a release: remove it from this list, or (status lists) move it to
-    /// another one without opening the release.
+    /// Long press on a release: put it into another list or remove it from this one
+    /// without opening the release.
     @ViewBuilder
     private func itemMenu(for release: Release) -> some View {
         switch tab {
         case .history:
+            listSection("Добавить в список", for: release, current: release.bookmarkType)
             Button(role: .destructive) {
-                run { try await viewModel.remove(release, from: tab, client: appState.client) }
+                run {
+                    let message = try await viewModel.remove(release, from: tab, client: appState.client)
+                    appState.removeWatchProgress(for: release.id)
+                    return message
+                }
             } label: {
-                Label("Удалить из истории просмотра", systemImage: "trash")
+                destructiveLabel("Удалить из истории", icon: "trash")
             }
         case .favorites:
+            listSection("Добавить в список", for: release, current: release.bookmarkType)
             Button(role: .destructive) {
                 run { try await viewModel.remove(release, from: tab, client: appState.client) }
             } label: {
-                Label("Удалить из избранного", systemImage: "bookmark.slash")
+                destructiveLabel("Удалить из избранного", icon: "bookmark.slash")
             }
         default:
             if let current = tab.bookmarkType {
-                Section("Перенести в список") {
-                    ForEach(BookmarkType.allCases.filter { $0 != current }) { status in
-                        Button {
-                            run { try await viewModel.move(release, from: tab, to: status, client: appState.client) }
-                        } label: {
-                            Label(status.title, systemImage: status.systemImage)
-                        }
-                    }
-                }
+                listSection("Перенести в список", for: release, current: current)
                 Button(role: .destructive) {
                     run { try await viewModel.remove(release, from: tab, client: appState.client) }
                 } label: {
-                    Label("Удалить из «\(current.title)»", systemImage: "trash")
+                    destructiveLabel("Удалить из «\(current.title)»", icon: "trash")
                 }
             }
         }
+    }
+
+    private func listSection(_ title: String, for release: Release, current: BookmarkType?) -> some View {
+        Section(title) {
+            ForEach(BookmarkType.allCases.filter { $0 != current }) { status in
+                Button {
+                    run { try await viewModel.move(release, from: tab, to: status, client: appState.client) }
+                } label: {
+                    Label { Text(status.title) } icon: { MenuIcon.list(status) }
+                }
+            }
+        }
+    }
+
+    private func destructiveLabel(_ title: String, icon: String) -> some View {
+        Label { Text(title) } icon: { MenuIcon.destructive(icon) }
     }
 
     private func run(_ action: @escaping () async throws -> String) {

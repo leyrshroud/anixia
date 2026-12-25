@@ -268,17 +268,6 @@ private struct NotificationListsPage: View {
     @EnvironmentObject private var appState: AppState
     @State private var toast: String?
 
-    private func icon(for status: NotificationListStatus) -> String {
-        switch status {
-        case .favorite: return "star.fill"
-        case .watching: return "eye.fill"
-        case .plans: return "calendar"
-        case .completed: return "checkmark.circle.fill"
-        case .holdOn: return "pause.circle.fill"
-        case .dropped: return "xmark.circle.fill"
-        }
-    }
-
     var body: some View {
         SettingsScreen(title: "Из списков") {
             SettingsGroup {
@@ -286,7 +275,8 @@ private struct NotificationListsPage: View {
                     let isOn = store.preferences?.listStatuses.contains(status) ?? false
                     if index > 0 { SettingsDivider() }
                     SettingsButtonRow(
-                        icon: icon(for: status),
+                        icon: status.systemImage,
+                        iconColor: status.iconColor,
                         title: status.title,
                         accessory: isOn ? .checkmark : .none
                     ) {

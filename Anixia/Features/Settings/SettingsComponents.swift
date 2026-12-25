@@ -221,6 +221,8 @@ enum SettingsAccessory {
 /// The visual body of every row: icon, title (+ subtitle), value, accessory.
 struct SettingsRowContent: View {
     var icon: String?
+    /// Draws the icon in this color, without the usual tile.
+    var iconColor: Color?
     let title: String
     var subtitle: String?
     var value: String?
@@ -230,7 +232,14 @@ struct SettingsRowContent: View {
     var body: some View {
         HStack(spacing: 12) {
             if let icon {
-                SettingsIcon(systemName: icon, isDestructive: isDestructive)
+                if let iconColor {
+                    Image(systemName: icon)
+                        .font(.system(size: 20))
+                        .foregroundStyle(iconColor)
+                        .frame(width: 32, height: 32)
+                } else {
+                    SettingsIcon(systemName: icon, isDestructive: isDestructive)
+                }
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -314,6 +323,7 @@ struct SettingsNavigationRow<Destination: View>: View {
 /// Tappable row running an action.
 struct SettingsButtonRow: View {
     var icon: String?
+    var iconColor: Color?
     let title: String
     var subtitle: String?
     var value: String?
@@ -328,6 +338,7 @@ struct SettingsButtonRow: View {
         } label: {
             SettingsRowContent(
                 icon: icon,
+                iconColor: iconColor,
                 title: title,
                 subtitle: subtitle,
                 value: value,

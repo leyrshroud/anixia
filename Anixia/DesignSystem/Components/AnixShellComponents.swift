@@ -501,8 +501,7 @@ struct HeaderSearchField: View {
 extension AppState {
     /// The episode the «Продолжить просмотр» card offers, if the card should be shown.
     var continueWatchingCardProgress: WatchProgress? {
-        guard settings.appearance.showContinueWatching, !hideContinueWatchingBanner else { return nil }
-        return watchProgress.first
+        settings.appearance.showContinueWatching ? continueWatching : nil
     }
 
     /// Bottom space root screens keep free: the dock plus the continue-watching card.
@@ -609,7 +608,7 @@ struct ContinueWatchingCard: View {
             Button {
                 Haptics.tap()
                 withAnimation(.easeOut(duration: 0.25)) {
-                    appState.hideContinueWatchingBanner = true
+                    appState.hideContinueWatching()
                 }
             } label: {
                 Image(systemName: "xmark")

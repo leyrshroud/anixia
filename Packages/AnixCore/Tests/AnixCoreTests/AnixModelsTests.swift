@@ -2,6 +2,25 @@ import XCTest
 @testable import AnixCore
 
 final class AnixModelsTests: XCTestCase {
+    /// Cards redraw only when the release stops being equal to the previous one.
+    func testReleaseWithAnotherListIsNotEqual() throws {
+        let release = try JSONDecoder().decode(Release.self, from: Data(#"{"id": 7, "profile_list_status": 3}"#.utf8))
+        XCTAssertEqual(release.bookmarkType, .completed)
+
+        var moved = release
+        XCTAssertEqual(moved, release)
+        moved.profileListStatus = BookmarkType.watching.rawValue
+        XCTAssertNotEqual(moved, release)
+        XCTAssertEqual(moved.bookmarkType, .watching)
+        XCTAssertEqual(moved.hashValue, release.hashValue)
+    }
+
+    func testNotificationListsMatchBookmarkLists() {
+        let lists = NotificationListStatus.allCases.filter { $0 != .favorite }
+        XCTAssertEqual(lists.map { BookmarkType(rawValue: $0.rawValue)?.title }, lists.map(\.title))
+        XCTAssertNil(BookmarkType(rawValue: NotificationListStatus.favorite.rawValue))
+    }
+
     private let decoder = JSONDecoder()
 
     func testDecodeReleaseWithObjectCategoryAndStatus() throws {

@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import AnixCore
 
@@ -39,13 +40,25 @@ final class ReleaseDetailViewModel: ObservableObject {
 
     private weak var appState: AppState?
     private var episodesGeneration = 0
+    private var watchedSubscription: AnyCancellable?
 
     init(releaseId: Int) {
         self.releaseId = releaseId
     }
 
     func bind(_ appState: AppState) {
+        guard self.appState !== appState else { return }
         self.appState = appState
+        watchedSubscription = appState.episodeWatched.sink { [weak self] watched in
+            self?.showWatched(watched)
+        }
+    }
+
+    /// Ticks the episode in the list the player was opened from.
+    private func showWatched(_ watched: WatchedEpisode) {
+        guard watched.releaseId == releaseId, watched.sourceId == selectedSource?.id,
+              let index = episodes.firstIndex(where: { $0.position == watched.position }) else { return }
+        episodes[index].isWatched = true
     }
 
     private var client: AnixClient? { appState?.client }
@@ -346,7 +359,8 @@ final class ReleaseDetailViewModel: ObservableObject {
 
     // MARK: - Playback
 
-    /// Starts playback: resumes local progress when it matches, otherwise the first unwatched episode.
+    /// Starts playback: resumes local progress when it matches, otherwise the episode last opened
+    /// on another device, otherwise the first unwatched one.
     func play() {
         guard let release, let voiceover = selectedVoiceover, let source = selectedSource, !episodes.isEmpty else { return }
         let ordered = episodes.sorted { $0.position < $1.position }
@@ -356,6 +370,9 @@ final class ReleaseDetailViewModel: ObservableObject {
            let found = ordered.firstIndex(where: { $0.position == progress.episodePosition }) {
             index = found
             resume = progress.fractionCompleted < 0.97 ? progress.seconds : 0
+        } else if let last = release.lastViewEpisode,
+                  let found = ordered.firstIndex(where: { $0.position == last.position }) {
+            index = found
         } else if let firstUnwatched = ordered.firstIndex(where: { !$0.isWatched }) {
             index = firstUnwatched
         }
