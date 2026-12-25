@@ -63,6 +63,37 @@ final class SettingsPreferencesTests: XCTestCase {
         XCTAssertEqual(object["profileStatusNotificationPreferences"], [1, 4])
     }
 
+    func testVoiceoverCatalogGroupsAndSearch() async throws {
+        let mock = MockHTTPTransport { req in
+            let json = #"""
+            {"code": 0, "popular_type_ids": [2, 9, 777], "types": [
+              {"id": 9, "name": "AnimeVost", "icon": "https://example.com/a.jpg"},
+              {"id": 5, "name": "юмитеру"},
+              {"id": 2, "name": "AniLibria"},
+              {"id": 4, "name": "Субтитры | AniLibria", "is_sub": true},
+              {"id": 3, "name": "2x2"}
+            ]}
+            """#
+            return HTTPResponse(statusCode: 200, url: req.url, body: Data(json.utf8))
+        }
+        let catalog = try await AnixClient(token: "tok", transport: mock).allVoiceovers()
+        XCTAssertEqual(try XCTUnwrap(mock.lastRequest).url.path, "/type/all")
+        XCTAssertEqual(catalog.voiceovers.count, 5)
+
+        let all = catalog.groups(excluding: [])
+        XCTAssertEqual(all.popular.map(\.id), [2, 9])
+        XCTAssertEqual(Set(all.other.map(\.id)), [3, 4, 5])
+        XCTAssertEqual(all.other.first?.id, 3)
+
+        let rest = catalog.groups(excluding: [2, 3])
+        XCTAssertEqual(rest.popular.map(\.id), [9])
+        XCTAssertEqual(Set(rest.other.map(\.id)), [4, 5])
+
+        XCTAssertEqual(Set(catalog.matching("anilib").map(\.id)), [2, 4])
+        XCTAssertEqual(catalog.matching("ЮМИ").map(\.id), [5])
+        XCTAssertTrue(catalog.matching("нет такой").isEmpty)
+    }
+
     func testBookmarkExportSendsListsAndDecodesReleases() async throws {
         let mock = MockHTTPTransport { req in
             let json = #"{"code": 0, "releases": [{"id": 5, "title_ru": "Тест", "profile_list_status": 3}]}"#
