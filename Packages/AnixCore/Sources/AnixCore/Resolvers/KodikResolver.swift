@@ -167,66 +167,45 @@ public struct KodikResolver: Sendable {
         return result
     }
 
+    /// Kodik lists every skippable range in one string:
+    /// `playerSettings.skipButton = parseSkipButton("01:23-02:54,21:24-23:42", "anime")`.
     private func extractSkipMarks(from html: String) -> SkipMarks? {
-        // Matches skipButton / skip_button timing blocks such as: data: "01:20-02:50" or timing: "80-170"
-        let openingPattern = #"(?:opening|op)[^\n]{0,40}?(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})"#
-        let endingPattern = #"(?:ending|ed)[^\n]{0,40}?(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})"#
-
-        let opening = parseSkipRange(pattern: openingPattern, in: html)
-            ?? parseSkipButtonData(in: html)
-        let ending = parseSkipRange(pattern: endingPattern, in: html)
-
-        if opening == nil && ending == nil {
-            return nil
-        }
-        return SkipMarks(opening: opening, ending: ending)
-    }
-
-    private func parseSkipButtonData(in html: String) -> SkipRange? {
-        guard let block = firstCapture(
-            pattern: #"skip_button[^\n]{0,120}?data\s*:\s*["'](\d{1,2}:\d{2})-(\d{1,2}:\d{2})["']"#,
+        guard let list = firstCapture(
+            pattern: #"skip_?button[^\n"']{0,120}?["']([\d:,\s–-]*\d:\d{2}[\d:,\s–-]*)["']"#,
             in: html
         ) else {
             return nil
         }
-        _ = block
-        guard let regex = try? NSRegularExpression(
-            pattern: #"skip_button[^\n]{0,120}?data\s*:\s*["'](\d{1,2}:\d{2})-(\d{1,2}:\d{2})["']"#,
-            options: [.caseInsensitive]
-        ) else {
-            return nil
+        let ranges: [SkipRange] = list.split(separator: ",").compactMap { item in
+            let bounds = item
+                .split(whereSeparator: { $0 == "-" || $0 == "–" })
+                .compactMap { parseTimestamp($0.trimmingCharacters(in: .whitespaces)) }
+            guard bounds.count == 2, bounds[1] > bounds[0] else { return nil }
+            return SkipRange(start: bounds[0], end: bounds[1])
         }
-        let nsRange = NSRange(html.startIndex..., in: html)
-        guard let match = regex.firstMatch(in: html, range: nsRange),
-              let r1 = Range(match.range(at: 1), in: html),
-              let r2 = Range(match.range(at: 2), in: html),
-              let start = parseTimestamp(String(html[r1])),
-              let end = parseTimestamp(String(html[r2])),
-              end > start else {
-            return nil
-        }
-        return SkipRange(start: start, end: end)
+        let marks = SkipMarks(segments: Self.classify(ranges))
+        return marks.isEmpty ? nil : marks
     }
 
-    private func parseSkipRange(pattern: String, in html: String) -> SkipRange? {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
-            return nil
+    /// The ranges carry no names: the first early one is the opening, the last late one is the ending.
+    /// A few seconds at the very start are a studio logo rather than an opening.
+    private static func classify(_ ranges: [SkipRange]) -> [SkipSegment] {
+        let earlyLimit: TimeInterval = 600
+        let shortestOpening: TimeInterval = 20
+        let sorted = ranges.sorted { $0.start < $1.start }
+        let openingIndex = sorted.firstIndex { $0.start < earlyLimit && $0.end - $0.start >= shortestOpening }
+        let endingIndex = sorted.lastIndex { $0.start >= earlyLimit }
+        return sorted.enumerated().map { index, range in
+            let kind: SkipSegmentKind = index == openingIndex ? .opening : index == endingIndex ? .ending : .other
+            return SkipSegment(kind: kind, range: range)
         }
-        let nsRange = NSRange(html.startIndex..., in: html)
-        guard let match = regex.firstMatch(in: html, range: nsRange),
-              let r1 = Range(match.range(at: 1), in: html),
-              let r2 = Range(match.range(at: 2), in: html),
-              let start = parseTimestamp(String(html[r1])),
-              let end = parseTimestamp(String(html[r2])),
-              end > start else {
-            return nil
-        }
-        return SkipRange(start: start, end: end)
     }
 
     private func parseTimestamp(_ raw: String) -> TimeInterval? {
         let parts = raw.split(separator: ":").compactMap { Double($0) }
-        if parts.count == 2 {
+        if parts.count == 1 {
+            return parts[0]
+        } else if parts.count == 2 {
             return parts[0] * 60 + parts[1]
         } else if parts.count == 3 {
             return parts[0] * 3600 + parts[1] * 60 + parts[2]

@@ -14,17 +14,61 @@ public struct SkipRange: Codable, Equatable, Sendable {
     }
 }
 
-public struct SkipMarks: Codable, Equatable, Sendable {
-    public let opening: SkipRange?
-    public let ending: SkipRange?
+public enum SkipSegmentKind: String, Codable, Equatable, Hashable, Sendable {
+    case opening, ending, other
 
-    public init(opening: SkipRange? = nil, ending: SkipRange? = nil) {
-        self.opening = opening
-        self.ending = ending
+    /// Server keys look like `opening`, `ending`, `skip`; repeated ones get a suffix (`skip_2`).
+    public init(key: String) {
+        let base = key.lowercased().replacingOccurrences(of: #"_\d+$"#, with: "", options: .regularExpression)
+        self = SkipSegmentKind(rawValue: base) ?? .other
+    }
+}
+
+/// A part of an episode that can be skipped: opening, ending or something else.
+public struct SkipSegment: Codable, Equatable, Sendable {
+    public let kind: SkipSegmentKind
+    public let range: SkipRange
+    public let title: String?
+
+    public init(kind: SkipSegmentKind, range: SkipRange, title: String? = nil) {
+        self.kind = kind
+        self.range = range
+        self.title = title
+    }
+}
+
+public struct SkipMarks: Codable, Equatable, Sendable {
+    /// Sorted by start time.
+    public let segments: [SkipSegment]
+
+    public init(segments: [SkipSegment]) {
+        self.segments = segments
+            .filter { $0.range.start >= 0 && $0.range.end > $0.range.start }
+            .sorted { $0.range.start < $1.range.start }
     }
 
-    public var isEmpty: Bool {
-        opening == nil && ending == nil
+    public init(opening: SkipRange? = nil, ending: SkipRange? = nil) {
+        self.init(segments: [
+            opening.map { SkipSegment(kind: .opening, range: $0) },
+            ending.map { SkipSegment(kind: .ending, range: $0) },
+        ].compactMap { $0 })
+    }
+
+    public var opening: SkipRange? { segments.first { $0.kind == .opening }?.range }
+    public var ending: SkipRange? { segments.first { $0.kind == .ending }?.range }
+    public var isEmpty: Bool { segments.isEmpty }
+
+    /// The segment under `time`. Its range stops a second before the end of the video, so that
+    /// skipping an ending still lets the episode finish on its own.
+    public func segment(at time: TimeInterval, duration: TimeInterval) -> SkipSegment? {
+        for segment in segments {
+            let end = duration > 0 ? min(segment.range.end, duration - 1) : segment.range.end
+            let range = SkipRange(start: segment.range.start, end: end)
+            if range.contains(time) {
+                return SkipSegment(kind: segment.kind, range: range, title: segment.title)
+            }
+        }
+        return nil
     }
 }
 
