@@ -65,6 +65,10 @@ struct ProfileView: View {
 
     @State private var loadedProfile: Profile?
     @State private var blogChannel: FeedChannel?
+    /// The blog request has finished, whatever it returned: the cover comes from it.
+    @State private var isBlogSettled = false
+    /// "id url" of the own cover, so that the header opens at its final height.
+    @AppStorage("profile.ownCover") private var savedOwnCover = ""
     @State private var isLoading = false
     @State private var errorMessage: String?
 
@@ -83,6 +87,7 @@ struct ProfileView: View {
     @State private var isHidingIncomingRequest = false
     @State private var isUpdatingNotifications = false
     @State private var showRegDate = false
+    @State private var showReputationSheet = false
 
     @State private var showEditSheet = false
     @State private var showShowcaseSettingsSheet = false
@@ -142,27 +147,29 @@ struct ProfileView: View {
                     Spacer()
                 }
             } else if let profile = displayProfile {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        heroHeader(profile)
+                GeometryReader { proxy in
+                    ScrollView {
                         VStack(spacing: 0) {
-                            identityBlock(profile)
-                            actionsRow(profile)
-                                .padding(.top, 16)
-                                .padding(.horizontal, AnixLayout.horizontalPadding)
-                            noticesSection(profile)
-                            showcaseBand(profile)
-                                .padding(.top, 16)
+                            heroHeader(profile, topInset: proxy.safeAreaInsets.top)
+                            VStack(spacing: 0) {
+                                identityBlock(profile)
+                                actionsRow(profile)
+                                    .padding(.top, 16)
+                                    .padding(.horizontal, AnixLayout.horizontalPadding)
+                                noticesSection(profile)
+                                showcaseBand(profile)
+                                    .padding(.top, 16)
+                            }
+                            .anixReadableWidth()
                         }
-                        .anixReadableWidth()
+                        .padding(.bottom, 32)
                     }
-                    .padding(.bottom, 32)
-                }
-                .ignoresSafeArea(edges: .top)
-                .scrollIndicators(.hidden)
-                .refreshable {
-                    await loadProfile()
-                    await loadActiveTab(profile: displayProfile ?? profile)
+                    .ignoresSafeArea(edges: .top)
+                    .scrollIndicators(.hidden)
+                    .refreshable {
+                        await loadProfile()
+                        await loadActiveTab(profile: displayProfile ?? profile)
+                    }
                 }
             } else if let errorMessage {
                 VStack(spacing: 0) {
@@ -308,8 +315,8 @@ struct ProfileView: View {
         }
         .sheet(isPresented: $showShowcaseSettingsSheet) {
             ProfileShowcaseSettingsSheet(
-                onThemeChanged: {
-                    await loadProfile()
+                onThemeChanged: { themeId, reply in
+                    await applyTheme(id: themeId, reply: reply)
                 },
                 onOpenFullSettings: {
                     showShowcaseSettingsSheet = false
@@ -405,7 +412,12 @@ struct ProfileView: View {
 
     private func resolvedCoverURL(for profile: Profile) -> String {
         let blogCover = blogChannel?.cover.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return blogCover.isEmpty ? profile.resolvedCoverURL : blogCover
+        if blogCover.isEmpty, !isBlogSettled, savedOwnCover.hasPrefix("\(profile.id) ") {
+            return String(savedOwnCover.dropFirst("\(profile.id) ".count))
+        }
+        let cover = blogCover.isEmpty ? profile.resolvedCoverURL : blogCover
+        // The server's grey stub for blogs without a cover.
+        return cover.hasSuffix("/no_cover.jpg") ? "" : cover
     }
 
     private func resolvedCoverAnimationURL(for profile: Profile) -> String {
@@ -419,29 +431,47 @@ struct ProfileView: View {
         return blogChannel?.avatarAnimation.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 
-    private func heroHeader(_ profile: Profile) -> some View {
-        ZStack(alignment: .bottom) {
-            coverView(profile)
-                .frame(height: 186)
-                .frame(maxWidth: .infinity)
-                .clipped()
+    /// Without a cover the header shrinks to the avatar on a soft glow of its own colours,
+    /// so no empty band is left above it.
+    private func heroHeader(_ profile: Profile, topInset: CGFloat) -> some View {
+        let showsCover = hasCover(profile)
+        let height = showsCover ? 186 : 84 + topInset
 
-            CornerRadiiRectangle(topLeading: 28, topTrailing: 28, bottomLeading: 0, bottomTrailing: 0)
-                .fill(AnixColors.background)
-                .frame(height: 28)
-                .frame(maxWidth: .infinity)
+        return ZStack(alignment: .bottom) {
+            if showsCover {
+                coverView(profile)
+                    .frame(height: height)
+                    .frame(maxWidth: .infinity)
+                    .clipped()
+
+                CornerRadiiRectangle(topLeading: 28, topTrailing: 28, bottomLeading: 0, bottomTrailing: 0)
+                    .fill(AnixColors.background)
+                    .frame(height: 28)
+                    .frame(maxWidth: .infinity)
+            } else {
+                Color.clear
+                    .frame(height: height)
+                    .frame(maxWidth: .infinity)
+                    .background(alignment: .top) {
+                        avatarGlow(profile)
+                            .frame(height: 200 + topInset)
+                    }
+            }
 
             ZStack(alignment: .bottomTrailing) {
                 ZStack {
-                    Circle()
-                        .fill(AnixColors.background)
-                        .frame(width: 108, height: 108)
+                    if showsCover {
+                        Circle()
+                            .fill(AnixColors.background)
+                            .frame(width: 108, height: 108)
+                    }
                     AvatarView(
                         urlString: profile.avatar,
                         size: 96,
                         animationURL: resolvedAvatarAnimationURL(for: profile)
                     )
                 }
+                .frame(width: 108, height: 108)
 
                 if profile.isOnline {
                     Circle()
@@ -456,34 +486,44 @@ struct ProfileView: View {
             }
             .offset(y: 44)
         }
+        // The avatar is taller than the compact header and must not push its glow down.
+        .frame(height: height, alignment: .bottom)
         .padding(.bottom, 50)
+        .animation(.easeInOut(duration: 0.25), value: showsCover)
+    }
+
+    private func hasCover(_ profile: Profile) -> Bool {
+        if !resolvedCoverURL(for: profile).isEmpty { return true }
+        return !economyMode && !resolvedCoverAnimationURL(for: profile).isEmpty
     }
 
     @ViewBuilder
+    private func avatarGlow(_ profile: Profile) -> some View {
+        if !profile.avatar.isEmpty {
+            AsyncPosterImage(urlString: profile.avatar, showsPlaceholderIcon: false, showsBackground: false)
+                .blur(radius: 40)
+                .scaleEffect(1.5)
+                .saturation(1.3)
+                .opacity(0.45)
+                .clipped()
+                .mask(
+                    LinearGradient(
+                        colors: [.black, .black.opacity(0.55), .clear],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
     private func coverView(_ profile: Profile) -> some View {
         ZStack {
             let coverURL = resolvedCoverURL(for: profile)
             if !coverURL.isEmpty {
                 AsyncPosterImage(urlString: coverURL, showsPlaceholderIcon: false)
                     .overlay(Color.black.opacity(0.16))
-            } else if let start = profile.themeGradientStartColor, let end = profile.themeGradientEndColor,
-                      !start.isEmpty, !end.isEmpty {
-                LinearGradient(
-                    colors: [Color(hex: start), Color(hex: end)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            } else if !profile.avatar.isEmpty {
-                AsyncPosterImage(urlString: profile.avatar, showsPlaceholderIcon: false)
-                    .blur(radius: 28)
-                    .saturation(0.9)
-                    .overlay(AnixColors.background.opacity(0.45))
-            } else {
-                LinearGradient(
-                    colors: [Color(hex: "#2B3530"), Color(hex: "#191C1B")],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
             }
 
             let coverAnim = economyMode ? "" : resolvedCoverAnimationURL(for: profile)
@@ -615,9 +655,7 @@ struct ProfileView: View {
         let hasActivityStatus = !isOwnProfile && (profile.isOnline || profile.lastActivityTime > 0)
         let canExpandRegDate = hasActivityStatus && profile.registerDate > 0
 
-        let content = HStack(spacing: 6) {
-            ratingBadge(profile.ratingScore)
-
+        let activity = HStack(spacing: 6) {
             if hasActivityStatus {
                 Text("·")
                     .font(.system(size: 14))
@@ -646,34 +684,41 @@ struct ProfileView: View {
                     .lineLimit(1)
             }
         }
-        .padding(.horizontal, 16)
 
-        if canExpandRegDate {
-            Button {
-                Haptics.selection()
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    showRegDate.toggle()
+        HStack(spacing: 6) {
+            reputationButton(profile.ratingScore)
+
+            if canExpandRegDate {
+                Button {
+                    Haptics.selection()
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        showRegDate.toggle()
+                    }
+                } label: {
+                    activity.contentShape(Rectangle())
                 }
-            } label: {
-                content
+                .buttonStyle(.plain)
+            } else {
+                activity
             }
-            .buttonStyle(.plain)
-        } else {
-            content
         }
+        .padding(.horizontal, 16)
     }
 
-    private func ratingBadge(_ score: Int) -> some View {
-        let color: Color = score > 0 ? AnixColors.votePositive : (score < 0 ? AnixColors.voteNegative : AnixColors.textSecondary)
-        return Text("\(score)")
-            .font(.system(size: 13, weight: .semibold).monospacedDigit())
-            .foregroundStyle(color)
-            .padding(.horizontal, 7)
-            .frame(height: 20)
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(color.opacity(0.85), lineWidth: 1.2)
-            )
+    private func reputationButton(_ level: Int) -> some View {
+        Button {
+            Haptics.tap()
+            showReputationSheet = true
+        } label: {
+            ReputationBadge(level: level)
+                .padding(8)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(-8)
+        .sheet(isPresented: $showReputationSheet) {
+            ReputationSheet(level: level)
+        }
     }
 
     // MARK: - Actions row
@@ -949,6 +994,7 @@ struct ProfileView: View {
         }
         .background(
             ProfileThemeBackground(profile: profile)
+                .id(profile.theme)
                 .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         )
     }
@@ -1643,6 +1689,21 @@ struct ProfileView: View {
 
     // MARK: - Networking
 
+    /// Shows the new theme right away when its look is known, then checks with the server.
+    private func applyTheme(id: Int, reply: ProfileTheme?) async {
+        guard let profile = displayProfile else { return }
+        loadedProfile = appState.rememberThemeChange(themeId: id, reply: reply, shown: profile)
+        await loadProfile()
+        guard appState.isWaitingForTheme else { return }
+        Task {
+            for delay in [1, 2, 4, 8] {
+                try? await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000_000)
+                guard appState.isWaitingForTheme else { return }
+                await loadProfile()
+            }
+        }
+    }
+
     /// Puts the new badge on the already loaded profile instead of re-fetching it.
     private func applyLocalBadge(_ badge: ProfileBadge?) {
         guard let profileId = displayProfile?.id else { return }
@@ -1652,15 +1713,33 @@ struct ProfileView: View {
         }
     }
 
+    private func loadBlog(profileId: Int) async {
+        defer { isBlogSettled = true }
+        guard let response = try? await appState.client.channelBlog(profileId: profileId) else { return }
+        blogChannel = response.channel
+        guard profileId == appState.currentProfile?.id else { return }
+        let cover = response.channel?.cover.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        savedOwnCover = cover.isEmpty || cover.hasSuffix("/no_cover.jpg") ? "" : "\(profileId) \(cover)"
+    }
+
+    /// Gives the cover up to a second, so that the header does not change its height on screen.
+    private func waitForBlog() async {
+        for _ in 0..<20 where !isBlogSettled && !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+    }
+
     private func loadProfile() async {
         if let explicitId = profileId {
             isLoading = true
             errorMessage = nil
-            let client = appState.client
-            let blogTask = Task { try? await client.channelBlog(profileId: explicitId) }
+            let blogTask = Task { await loadBlog(profileId: explicitId) }
             do {
                 let res = try await appState.client.profile(id: explicitId)
-                let fresh = appState.reconcileBadge(res.profile)
+                let fresh = appState.reconcileRecentChanges(res.profile)
+                if loadedProfile == nil {
+                    await waitForBlog()
+                }
                 loadedProfile = fresh
                 if res.isMyProfile {
                     appState.currentProfile = fresh
@@ -1671,9 +1750,7 @@ struct ProfileView: View {
                     errorMessage = error.localizedDescription
                 }
             }
-            if let blogRes = await blogTask.value {
-                blogChannel = blogRes.channel
-            }
+            await blogTask.value
             isLoading = false
             return
         }
@@ -1688,17 +1765,17 @@ struct ProfileView: View {
             do {
                 let res = try await appState.client.profile(id: currentId)
                 if res.isMyProfile {
-                    let fresh = appState.reconcileBadge(res.profile)
+                    let fresh = appState.reconcileRecentChanges(res.profile)
                     loadedProfile = fresh
                     appState.currentProfile = fresh
                     appState.store.saveCachedProfile(fresh)
-                    blogChannel = (try? await appState.client.channelBlog(profileId: res.profile.id))?.channel
+                    await loadBlog(profileId: res.profile.id)
                 } else {
                     loadedProfile = nil
                     await appState.refreshProfile()
                     if let healed = appState.currentProfile {
                         loadedProfile = healed
-                        blogChannel = (try? await appState.client.channelBlog(profileId: healed.id))?.channel
+                        await loadBlog(profileId: healed.id)
                     } else {
                         errorMessage = "Не удалось загрузить ваш профиль. Попробуйте войти заново."
                     }
@@ -1712,7 +1789,7 @@ struct ProfileView: View {
             await appState.refreshProfile()
             if let healed = appState.currentProfile {
                 loadedProfile = healed
-                blogChannel = (try? await appState.client.channelBlog(profileId: healed.id))?.channel
+                await loadBlog(profileId: healed.id)
             } else if displayProfile == nil {
                 errorMessage = "Не удалось загрузить ваш профиль. Попробуйте войти заново."
             }

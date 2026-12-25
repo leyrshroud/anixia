@@ -337,6 +337,9 @@ public struct ProfileLoginHistoryItem: Codable, Hashable, Identifiable, Sendable
 }
 
 public struct AvailableProfileTheme: Codable, Hashable, Identifiable, Sendable {
+    /// «Без темы».
+    static let noneId = 2
+
     public let id: Int
     public let name: String
 
@@ -353,6 +356,151 @@ public struct AvailableProfileTheme: Codable, Hashable, Identifiable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.id = c.decodeLossyInt(forKey: .id)
         self.name = c.decodeLossyString(forKey: .name)
+    }
+}
+
+/// Look of the profile showcase. The server sends the same fields inside the profile itself.
+public struct ProfileTheme: Decodable, Hashable, Sendable {
+    public let enabled: Bool
+    public let backgroundUrl: String?
+    public let backgroundMode: String?
+    public let gradientStartColor: String?
+    public let gradientEndColor: String?
+    public let gradientAngle: String?
+    public let backgroundAlpha: Double?
+    public let iconResName: String?
+    public let iconUrl: String?
+    public let iconColor: String?
+    public let iconAlpha: Double?
+    public let iconDensity: String?
+    public let iconSize: String?
+    public let animationEnabled: Bool
+    public let animationSpeed: String?
+
+    init(profile: Profile) {
+        enabled = profile.themeEnabled
+        backgroundUrl = profile.themeBackgroundUrl
+        backgroundMode = profile.themeBackgroundMode
+        gradientStartColor = profile.themeGradientStartColor
+        gradientEndColor = profile.themeGradientEndColor
+        gradientAngle = profile.themeGradientAngle
+        backgroundAlpha = profile.themeBackgroundAlpha
+        iconResName = profile.themeIconResName
+        iconUrl = profile.themeIconUrl
+        iconColor = profile.themeIconColor
+        iconAlpha = profile.themeIconAlpha
+        iconDensity = profile.themeIconDensity
+        iconSize = profile.themeIconSize
+        animationEnabled = profile.themeAnimationEnabled
+        animationSpeed = profile.themeAnimationSpeed
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case enabled = "theme_enabled"
+        case backgroundUrl = "theme_background_url"
+        case backgroundMode = "theme_background_mode"
+        case gradientStartColor = "theme_gradient_start_color"
+        case gradientEndColor = "theme_gradient_end_color"
+        case gradientAngle = "theme_gradient_angle"
+        case backgroundAlpha = "theme_background_alpha"
+        case iconResName = "theme_icon_res_name"
+        case iconUrl = "theme_icon_url"
+        case iconColor = "theme_icon_color"
+        case iconAlpha = "theme_icon_alpha"
+        case iconDensity = "theme_icon_density"
+        case iconSize = "theme_icon_size"
+        case animationEnabled = "theme_animation_enabled"
+        case animationSpeed = "theme_animation_speed"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        // A theme sent without the flag is an enabled one, as in the original app.
+        self.enabled = c.decodeLossyBool(forKey: .enabled, default: true)
+        self.backgroundUrl = try? c.decodeIfPresent(String.self, forKey: .backgroundUrl)
+        self.backgroundMode = try? c.decodeIfPresent(String.self, forKey: .backgroundMode)
+        self.gradientStartColor = try? c.decodeIfPresent(String.self, forKey: .gradientStartColor)
+        self.gradientEndColor = try? c.decodeIfPresent(String.self, forKey: .gradientEndColor)
+        self.gradientAngle = try? c.decodeIfPresent(String.self, forKey: .gradientAngle)
+        self.backgroundAlpha = try? c.decodeIfPresent(Double.self, forKey: .backgroundAlpha)
+        self.iconResName = try? c.decodeIfPresent(String.self, forKey: .iconResName)
+        self.iconUrl = try? c.decodeIfPresent(String.self, forKey: .iconUrl)
+        self.iconColor = try? c.decodeIfPresent(String.self, forKey: .iconColor)
+        self.iconAlpha = try? c.decodeIfPresent(Double.self, forKey: .iconAlpha)
+        self.iconDensity = try? c.decodeIfPresent(String.self, forKey: .iconDensity)
+        self.iconSize = try? c.decodeIfPresent(String.self, forKey: .iconSize)
+        self.animationEnabled = c.decodeLossyBool(forKey: .animationEnabled)
+        self.animationSpeed = try? c.decodeIfPresent(String.self, forKey: .animationSpeed)
+    }
+}
+
+extension ProfileTheme {
+    /// «Без темы».
+    public static let none = ProfileTheme(profile: Profile(id: 0, login: ""))
+
+    /// There is something to draw: a colour, a picture or an icon.
+    public var isVisible: Bool {
+        enabled && [gradientStartColor, gradientEndColor, backgroundUrl, iconUrl, iconResName]
+            .contains { !($0 ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+}
+
+public struct SelectThemeResponse: Decodable, Sendable {
+    public let theme: ProfileTheme?
+
+    enum CodingKeys: String, CodingKey {
+        case theme
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.theme = try? c.decodeIfPresent(ProfileTheme.self, forKey: .theme)
+    }
+}
+
+/// The showcase theme chosen a moment ago. The profile may keep coming with the old look for a while,
+/// and the reply to the choice may come without any look at all, so neither is trusted blindly.
+public struct ProfileThemeChange: Sendable {
+    public let profileId: Int
+    /// `nil` when the reply had nothing to draw: only the server profile knows the new look.
+    public let theme: ProfileTheme?
+    /// Looks shown before the choice: getting one of them means the server has not caught up yet.
+    private let outdated: Set<ProfileTheme>
+    private let date: Date
+
+    private static let lifetime: TimeInterval = 300
+
+    public init(
+        chosenId: Int,
+        reply: ProfileTheme?,
+        shown profile: Profile,
+        after recent: ProfileThemeChange? = nil,
+        date: Date = Date()
+    ) {
+        let theme: ProfileTheme? = chosenId == AvailableProfileTheme.noneId
+            ? ProfileTheme.none
+            : (reply?.isVisible == true ? reply : nil)
+        var outdated: Set<ProfileTheme> = [profile.theme]
+        if let recent, recent.profileId == profile.id {
+            outdated.formUnion(recent.outdated)
+            if let superseded = recent.theme { outdated.insert(superseded) }
+        }
+        if let theme { outdated.remove(theme) }
+        self.profileId = profile.id
+        self.theme = theme
+        self.outdated = outdated
+        self.date = date
+    }
+
+    /// The server still answers with a look from before the choice.
+    public func isPending(for profile: Profile, now: Date = Date()) -> Bool {
+        profile.id == profileId && outdated.contains(profile.theme) && now.timeIntervalSince(date) <= Self.lifetime
+    }
+
+    /// The profile as it should be shown while the change is pending.
+    public func applied(to profile: Profile) -> Profile {
+        guard profile.id == profileId, let theme else { return profile }
+        return profile.updatingTheme(theme)
     }
 }
 
@@ -758,21 +906,21 @@ public struct Profile: Codable, Identifiable, Hashable, Sendable {
     public let isGoogleBound: Bool
     public let isTelegramBound: Bool
     public let isYandexBound: Bool
-    public let themeEnabled: Bool
-    public let themeBackgroundUrl: String?
-    public let themeBackgroundMode: String?
-    public let themeGradientStartColor: String?
-    public let themeGradientEndColor: String?
-    public let themeGradientAngle: String?
-    public let themeBackgroundAlpha: Double?
-    public let themeIconResName: String?
-    public let themeIconUrl: String?
-    public let themeIconColor: String?
-    public let themeIconAlpha: Double?
-    public let themeIconDensity: String?
-    public let themeIconSize: String?
-    public let themeAnimationEnabled: Bool
-    public let themeAnimationSpeed: String?
+    public private(set) var themeEnabled: Bool
+    public private(set) var themeBackgroundUrl: String?
+    public private(set) var themeBackgroundMode: String?
+    public private(set) var themeGradientStartColor: String?
+    public private(set) var themeGradientEndColor: String?
+    public private(set) var themeGradientAngle: String?
+    public private(set) var themeBackgroundAlpha: Double?
+    public private(set) var themeIconResName: String?
+    public private(set) var themeIconUrl: String?
+    public private(set) var themeIconColor: String?
+    public private(set) var themeIconAlpha: Double?
+    public private(set) var themeIconDensity: String?
+    public private(set) var themeIconSize: String?
+    public private(set) var themeAnimationEnabled: Bool
+    public private(set) var themeAnimationSpeed: String?
     public let vkPage: String
     public let tgPage: String
     public let instPage: String
@@ -801,7 +949,7 @@ public struct Profile: Codable, Identifiable, Hashable, Sendable {
     }
 
     public var hasVisualShowcaseTheme: Bool {
-        themeEnabled || !preferredGenres.isEmpty
+        themeEnabled
     }
 
     public func updatingFriendStatus(_ newStatus: Int?) -> Profile {
@@ -890,6 +1038,29 @@ public struct Profile: Codable, Identifiable, Hashable, Sendable {
             ttPage: ttPage,
             discordPage: discordPage
         )
+    }
+
+    public var theme: ProfileTheme { ProfileTheme(profile: self) }
+
+    /// Copy with a different showcase theme (after a choice in «Оформление витрины»).
+    public func updatingTheme(_ theme: ProfileTheme) -> Profile {
+        var copy = self
+        copy.themeEnabled = theme.enabled
+        copy.themeBackgroundUrl = theme.backgroundUrl
+        copy.themeBackgroundMode = theme.backgroundMode
+        copy.themeGradientStartColor = theme.gradientStartColor
+        copy.themeGradientEndColor = theme.gradientEndColor
+        copy.themeGradientAngle = theme.gradientAngle
+        copy.themeBackgroundAlpha = theme.backgroundAlpha
+        copy.themeIconResName = theme.iconResName
+        copy.themeIconUrl = theme.iconUrl
+        copy.themeIconColor = theme.iconColor
+        copy.themeIconAlpha = theme.iconAlpha
+        copy.themeIconDensity = theme.iconDensity
+        copy.themeIconSize = theme.iconSize
+        copy.themeAnimationEnabled = theme.animationEnabled
+        copy.themeAnimationSpeed = theme.animationSpeed
+        return copy
     }
 
     /// Copy with a different badge next to the nickname (after «Установить» / «Снять»).
@@ -1291,16 +1462,8 @@ public struct Profile: Codable, Identifiable, Hashable, Sendable {
         self.discordPage = c.decodeLossyString(forKey: .discordPage)
     }
 
-    public static func == (lhs: Profile, rhs: Profile) -> Bool {
-        lhs.id == rhs.id
-            && lhs.login == rhs.login
-            && lhs.avatar == rhs.avatar
-            && lhs.status == rhs.status
-            && lhs.friendStatus == rhs.friendStatus
-            && lhs.friendCount == rhs.friendCount
-            && lhs.themeEnabled == rhs.themeEnabled
-    }
-
+    // `==` stays synthesized: SwiftUI skips a redraw when the new value equals the old one,
+    // so a comparison of selected fields would hide changes of the others.
     public func hash(into hasher: inout Hasher) {
         hasher.combine(id)
     }

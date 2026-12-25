@@ -4,15 +4,22 @@ import AnixCore
 
 // MARK: - Profile showcase theme
 
-/// Renders either the profile's server-assigned theme (`theme_enabled == true`: gradient, background image,
-/// tilted/staggered icon watermark grid, optional drift animation) or a subtle genre-driven fallback theme
-/// derived from `profile.preferredGenres.first`.
+/// Draws a server theme the way the original app does: an optional picture, a gradient over it and
+/// randomly scattered icons that may drift and spin. A disabled theme leaves only the base colour.
 struct ProfileThemeBackground: View {
     let spec: ShowcaseThemeSpec
     /// Colour under the theme: the showcase band, or an announcement card's surface.
     var baseColor: Color = AnixColors.surface
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     @StateObject private var iconLoader = RemoteImageLoader()
+    @StateObject private var backgroundLoader = RemoteImageLoader()
+    @State private var particles = ThemeParticle.scatter(count: 600)
+    @State private var startDate = Date()
+
+    /// The original sizes and speeds are raw pixels of a 3x screen.
+    private static let pixelsPerPoint: CGFloat = 3
 
     init(profile: Profile) {
         self.spec = ShowcaseThemeSpec(profile: profile)
@@ -23,210 +30,240 @@ struct ProfileThemeBackground: View {
         self.baseColor = baseColor
     }
 
-    private var serverThemeActive: Bool {
-        spec.enabled
-    }
-
-    private var genreStyle: GenreThemeStyle? {
-        guard !serverThemeActive, let topGenre = spec.fallbackGenre else {
-            return nil
-        }
-        return GenreThemeStyle.match(genreName: topGenre)
-    }
-
-    private var gradientColors: [Color] {
-        if serverThemeActive {
-            let startHex = (spec.gradientStartColor ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let endHex = (spec.gradientEndColor ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if !startHex.isEmpty && !endHex.isEmpty {
-                return [Color(hex: startHex).opacity(0.42), Color(hex: endHex).opacity(0.28)]
-            } else if !startHex.isEmpty {
-                return [Color(hex: startHex).opacity(0.36), baseColor]
-            } else if !endHex.isEmpty {
-                return [baseColor, Color(hex: endHex).opacity(0.32)]
-            }
-        }
-        if let genreStyle {
-            return [genreStyle.startColor.opacity(0.22), genreStyle.endColor.opacity(0.14)]
-        }
-        return []
-    }
-
-    private var gradientPoints: (start: UnitPoint, end: UnitPoint) {
-        let angle = (spec.gradientAngle ?? "").uppercased()
-        switch angle {
-        case "BOTTOM_TO_TOP":
-            return (.bottom, .top)
-        case "LEFT_TO_RIGHT":
-            return (.leading, .trailing)
-        case "RIGHT_TO_LEFT":
-            return (.trailing, .leading)
-        case "DIAGONAL_TL_BR":
-            return (.topLeading, .bottomTrailing)
-        case "DIAGONAL_TR_BL":
-            return (.topTrailing, .bottomLeading)
-        default:
-            return (.top, .bottom)
-        }
-    }
-
-    private var cellSpacing: CGFloat {
-        switch (spec.iconDensity ?? "").uppercased() {
-        case "SPARSE": return 112
-        case "DENSE": return 58
-        default: return 80
-        }
-    }
-
-    private var iconSize: CGFloat {
-        switch (spec.iconSize ?? "").uppercased() {
-        case "SMALL": return 26
-        case "LARGE": return 46
-        default: return 36
-        }
-    }
-
-    private var iconOpacity: Double {
-        if serverThemeActive {
-            let raw = spec.iconAlpha ?? 0.14
-            return min(max(raw, 0.06), 0.35)
-        }
-        return 0.07
-    }
-
-    private var backgroundImageURL: String {
-        guard serverThemeActive else { return "" }
-        return (spec.backgroundUrl ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private var iconURL: String {
-        guard serverThemeActive else { return "" }
-        return (spec.iconUrl ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private var mappedEmoji: String? {
-        if serverThemeActive {
-            let resName = (spec.iconResName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if !resName.isEmpty {
-                return GenreThemeStyle.emoji(forResourceName: resName)
-            }
-            return nil
-        }
-        return genreStyle?.emoji
-    }
-
-    private var driftPeriod: Double {
-        switch (spec.animationSpeed ?? "").uppercased() {
-        case "SLOW": return 24
-        case "FAST": return 8
-        default: return 14
-        }
-    }
-
     var body: some View {
         ZStack {
             baseColor
-
-            if gradientColors.count == 2 {
-                LinearGradient(
-                    colors: gradientColors,
-                    startPoint: gradientPoints.start,
-                    endPoint: gradientPoints.end
-                )
-            }
-
-            if !backgroundImageURL.isEmpty {
-                let mode = (spec.backgroundMode ?? "").uppercased()
-                AsyncPosterImage(
-                    urlString: backgroundImageURL,
-                    contentMode: mode == "CONTAIN" ? .fit : .fill,
-                    showsPlaceholderIcon: false,
-                    showsBackground: false
-                )
-                .opacity(min(max(spec.backgroundAlpha ?? 0.25, 0.05), 0.65))
-            }
-
-            if iconLoader.image != nil || mappedEmoji != nil {
-                watermarkLayer
+            if spec.enabled {
+                backgroundLayer
+                gradientLayer
+                iconLayer
             }
         }
         .clipped()
-        .onAppear {
-            if !iconURL.isEmpty {
-                iconLoader.load(urlString: iconURL)
-            }
-        }
-        .onChange(of: iconURL) { newValue in
-            if !newValue.isEmpty {
-                iconLoader.load(urlString: newValue)
-            }
-        }
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
+        .onAppear(perform: loadImages)
+        .onChange(of: iconURL) { _ in loadImages() }
+        .onChange(of: backgroundURL) { _ in loadImages() }
+    }
+
+    private func loadImages() {
+        iconLoader.load(urlString: iconURL)
+        backgroundLoader.load(urlString: backgroundURL)
+    }
+
+    // MARK: Picture
+
+    private var backgroundURL: String {
+        spec.enabled ? Self.normalized(spec.backgroundUrl) : ""
     }
 
     @ViewBuilder
-    private var watermarkLayer: some View {
-        if serverThemeActive && spec.animationEnabled {
-            TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: false)) { context in
-                let t = context.date.timeIntervalSinceReferenceDate
-                let phase = (t / driftPeriod) * 2.0 * .pi
-                patternCanvas(driftX: CGFloat(sin(phase)) * 6, driftY: CGFloat(cos(phase * 0.7)) * 6)
-            }
-        } else {
-            patternCanvas(driftX: 0, driftY: 0)
+    private var backgroundLayer: some View {
+        if let image = backgroundLoader.image {
+            Color.clear
+                .overlay { backgroundPicture(image.images?.first ?? image) }
+                .clipped()
+                .opacity(min(max(spec.backgroundAlpha ?? 0.5, 0), 1))
         }
     }
 
-    private func patternCanvas(driftX: CGFloat, driftY: CGFloat) -> some View {
-        let step = cellSpacing
-        let sizePt = iconSize
-        let alpha = iconOpacity
-        let remoteImage = iconLoader.image
-        let emoji = mappedEmoji
-        let tintHex = (spec.iconColor ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    @ViewBuilder
+    private func backgroundPicture(_ image: UIImage) -> some View {
+        switch Self.normalized(spec.backgroundMode) {
+        case "tile":
+            Image(uiImage: image.cgImage.map { UIImage(cgImage: $0, scale: Self.pixelsPerPoint, orientation: .up) } ?? image)
+                .resizable(resizingMode: .tile)
+        case "fit_xy":
+            Image(uiImage: image).resizable()
+        default:
+            Image(uiImage: image).resizable().scaledToFill()
+        }
+    }
 
-        return Canvas { context, size in
-            let cols = Int(ceil(size.width / step)) + 2
-            let rows = Int(ceil(size.height / step)) + 2
-            let resolvedRemote: GraphicsContext.ResolvedImage? = remoteImage.map { uiImage in
-                context.resolve(Image(uiImage: uiImage))
-            }
-            let resolvedEmoji: GraphicsContext.ResolvedText? = emoji.map { glyph in
-                context.resolve(Text(glyph).font(.system(size: sizePt * 0.85)))
-            }
+    // MARK: Gradient
 
-            guard resolvedRemote != nil || resolvedEmoji != nil else { return }
+    /// Colours are `#AARRGGBB`. A fully transparent end takes the hue of the other one, so the fade stays clean.
+    private var gradientColors: [Color]? {
+        let start = Self.color(spec.gradientStartColor)
+        let end = Self.color(spec.gradientEndColor)
+        switch (start, end) {
+        case (nil, nil): return nil
+        case let (start?, nil): return [start, start.opacity(0)]
+        case let (nil, end?): return [end.opacity(0), end]
+        case let (start?, end?): return [start, end]
+        }
+    }
 
-            for row in -1..<rows {
-                let rowShift: CGFloat = (row % 2 == 0) ? 0 : step * 0.5
-                for col in -1..<cols {
-                    let x = CGFloat(col) * step + rowShift + driftX
-                    let y = CGFloat(row) * step + driftY
-                    let angleDeg: Double = ((row + col) % 2 == 0) ? -16 : 14
-
-                    var cell = context
-                    cell.opacity = alpha
-                    cell.translateBy(x: x, y: y)
-                    cell.rotate(by: .degrees(angleDeg))
-
-                    if let resolvedRemote {
-                        let targetRect = CGRect(
-                            x: -sizePt / 2,
-                            y: -sizePt / 2,
-                            width: sizePt,
-                            height: sizePt
-                        )
-                        if !tintHex.isEmpty {
-                            cell.addFilter(.colorMultiply(Color(hex: tintHex)))
-                        }
-                        cell.draw(resolvedRemote, in: targetRect)
-                    } else if let resolvedEmoji {
-                        cell.draw(resolvedEmoji, at: .zero, anchor: .center)
-                    }
+    @ViewBuilder
+    private var gradientLayer: some View {
+        if let colors = gradientColors {
+            switch Self.normalized(spec.gradientAngle) {
+            case "radial_from_center":
+                GeometryReader { proxy in
+                    RadialGradient(
+                        colors: colors,
+                        center: .center,
+                        startRadius: 0,
+                        endRadius: max(hypot(proxy.size.width, proxy.size.height) / 2 * 0.8, 1)
+                    )
                 }
+            case "bottom_to_top":
+                LinearGradient(colors: colors, startPoint: .bottom, endPoint: .top)
+            case "left_to_right":
+                LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing)
+            case "diagonal_tl_br":
+                LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+            case "diagonal_tr_bl":
+                LinearGradient(colors: colors, startPoint: .topTrailing, endPoint: .bottomLeading)
+            default:
+                LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
             }
         }
-        .allowsHitTesting(false)
+    }
+
+    // MARK: Icons
+
+    private var iconResourceName: String {
+        Self.normalized(spec.iconResName)
+    }
+
+    /// A built-in icon wins over a remote one.
+    private var iconURL: String {
+        spec.enabled && iconResourceName.isEmpty ? (spec.iconUrl ?? "").trimmingCharacters(in: .whitespacesAndNewlines) : ""
+    }
+
+    private var iconImage: UIImage? {
+        iconResourceName.isEmpty ? iconLoader.image : Self.builtInIcon(named: iconResourceName)
+    }
+
+    /// Icons per pixel of height.
+    private var density: CGFloat {
+        switch Self.normalized(spec.iconDensity) {
+        case "low": return 0.02
+        case "high": return 0.07
+        default: return 0.04
+        }
+    }
+
+    private var pixelSizes: ClosedRange<CGFloat> {
+        switch Self.normalized(spec.iconSize) {
+        case "small": return 25...55
+        case "large": return 70...140
+        case "ultra": return 150...250
+        default: return 40...90
+        }
+    }
+
+    private var speed: CGFloat {
+        switch Self.normalized(spec.animationSpeed) {
+        case "medium": return 5
+        case "high": return 10
+        case "ultra": return 50
+        default: return 1
+        }
+    }
+
+    @ViewBuilder
+    private var iconLayer: some View {
+        if let image = iconImage {
+            let frames = image.images ?? [image]
+            let isMoving = spec.animationEnabled && !reduceMotion
+            let isPlaying = frames.count > 1 && !reduceMotion
+            if isMoving || isPlaying {
+                let frameDuration = max(image.duration / Double(frames.count), 1.0 / 30.0)
+                TimelineView(.animation(minimumInterval: isMoving ? 1.0 / 30.0 : frameDuration)) { timeline in
+                    let elapsed = max(timeline.date.timeIntervalSince(startDate), 0)
+                    let index = isPlaying ? Int(elapsed / max(image.duration / Double(frames.count), 0.01)) % frames.count : 0
+                    iconCanvas(frames[index], isAnimated: frames.count > 1, elapsed: isMoving ? elapsed : 0)
+                }
+            } else {
+                iconCanvas(frames[0], isAnimated: frames.count > 1, elapsed: 0)
+            }
+        }
+    }
+
+    private func iconCanvas(_ image: UIImage, isAnimated: Bool, elapsed: TimeInterval) -> some View {
+        let scale = Self.pixelsPerPoint
+        let sizes = pixelSizes
+        let speed = speed
+        let density = density
+        let opacity = min(max(spec.iconAlpha ?? 0.5, 0), 1)
+        // Animated pictures keep their own colours, as in the original.
+        let tint = isAnimated ? nil : Self.color(spec.iconColor)
+        let isTemplate = tint != nil || image.isSymbolImage
+
+        return Canvas { context, canvas in
+            guard canvas.width > 0, canvas.height > 0 else { return }
+            var icon = context.resolve(
+                Image(uiImage: image.withRenderingMode(isTemplate ? .alwaysTemplate : .alwaysOriginal))
+            )
+            if isTemplate { icon.shading = .color(tint ?? .white) }
+            let aspect = image.isSymbolImage ? image.size.width / max(image.size.height, 1) : 1
+
+            let count = min(max(Int(canvas.height * scale * density), 1), particles.count)
+            for particle in particles.prefix(count) {
+                let side = (sizes.lowerBound + particle.size * (sizes.upperBound - sizes.lowerBound)) / scale
+                let travel = CGFloat(elapsed) * speed * 30 / scale
+                let x = Self.wrap(particle.x * canvas.width + particle.velocityX * travel, length: canvas.width, margin: side)
+                let y = Self.wrap(particle.y * canvas.height + particle.velocityY * travel, length: canvas.height, margin: side)
+                let angle = particle.angle * 60 + particle.spin * 15 * speed * CGFloat(elapsed)
+
+                var cell = context
+                cell.opacity = opacity * particle.opacity
+                cell.translateBy(x: x, y: y)
+                cell.rotate(by: .degrees(Double(angle)))
+                cell.draw(icon, in: CGRect(x: -side / 2, y: -side / (2 * aspect), width: side, height: side / aspect))
+            }
+        }
+    }
+
+    // MARK: Helpers
+
+    /// Icons that leave one edge come back from the opposite one.
+    private static func wrap(_ value: CGFloat, length: CGFloat, margin: CGFloat) -> CGFloat {
+        let period = length + margin * 2
+        let shifted = (value + margin).truncatingRemainder(dividingBy: period)
+        return (shifted < 0 ? shifted + period : shifted) - margin
+    }
+
+    private static func normalized(_ value: String?) -> String {
+        (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    /// `nil` for a missing, malformed or fully transparent colour.
+    private static func color(_ value: String?) -> Color? {
+        let hex = (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let digits = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
+        guard digits.count == 6 || digits.count == 8, UInt64(digits, radix: 16) != nil else { return nil }
+        if digits.count == 8, digits.hasPrefix("00") { return nil }
+        return Color(hex: digits)
+    }
+
+    private static func builtInIcon(named name: String) -> UIImage? {
+        let symbol: String
+        switch name {
+        case "ic_heart": symbol = "heart.fill"
+        case "ic_star": symbol = "star.fill"
+        default: return nil
+        }
+        return UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 48))
+    }
+}
+
+/// One scattered icon: everything is a fraction, so it survives size changes of the showcase.
+private struct ThemeParticle {
+    let x = CGFloat.random(in: 0..<1)
+    let y = CGFloat.random(in: 0..<1)
+    let size = CGFloat.random(in: 0..<1)
+    let opacity = Double.random(in: 0..<1)
+    let angle = CGFloat.random(in: -0.5..<0.5)
+    let velocityX = CGFloat.random(in: -0.5..<0.5)
+    let velocityY = CGFloat.random(in: -0.5..<0.5)
+    let spin = CGFloat.random(in: -0.5..<0.5)
+
+    static func scatter(count: Int) -> [ThemeParticle] {
+        (0..<count).map { _ in ThemeParticle() }
     }
 }
 
@@ -249,8 +286,6 @@ struct ShowcaseThemeSpec {
     var backgroundUrl: String?
     var backgroundMode: String?
     var backgroundAlpha: Double?
-    /// Profiles without a server theme get a soft look from their favourite genre.
-    var fallbackGenre: String?
 
     init(profile: Profile) {
         enabled = profile.themeEnabled
@@ -268,7 +303,6 @@ struct ShowcaseThemeSpec {
         backgroundUrl = profile.themeBackgroundUrl
         backgroundMode = profile.themeBackgroundMode
         backgroundAlpha = profile.themeBackgroundAlpha
-        fallbackGenre = profile.preferredGenres.first?.name
     }
 
     init(bulletinTheme theme: Bulletin.Theme) {
@@ -287,83 +321,13 @@ struct ShowcaseThemeSpec {
         backgroundUrl = theme.backgroundUrl
         backgroundMode = theme.backgroundMode
         backgroundAlpha = theme.backgroundAlpha
-        fallbackGenre = nil
-    }
-}
-
-// MARK: - Genre fallback styles
-
-private struct GenreThemeStyle {
-    let startColor: Color
-    let endColor: Color
-    let emoji: String
-
-    static func match(genreName: String) -> GenreThemeStyle {
-        let lower = genreName.lowercased()
-        if lower.contains("экшен") || lower.contains("боевик") || lower.contains("action") {
-            return GenreThemeStyle(startColor: Color(hex: "#6E2326"), endColor: Color(hex: "#2B1819"), emoji: "⚔️")
-        }
-        if lower.contains("комед") || lower.contains("comedy") {
-            return GenreThemeStyle(startColor: Color(hex: "#6B521E"), endColor: Color(hex: "#282116"), emoji: "😄")
-        }
-        if lower.contains("фэнтез") || lower.contains("fantasy") || lower.contains("маги") {
-            return GenreThemeStyle(startColor: Color(hex: "#45296B"), endColor: Color(hex: "#1E1929"), emoji: "✨")
-        }
-        if lower.contains("романт") || lower.contains("romance") {
-            return GenreThemeStyle(startColor: Color(hex: "#6E2945"), endColor: Color(hex: "#291820"), emoji: "🌸")
-        }
-        if lower.contains("драм") || lower.contains("drama") {
-            return GenreThemeStyle(startColor: Color(hex: "#284066"), endColor: Color(hex: "#181E28"), emoji: "🎭")
-        }
-        if lower.contains("ужас") || lower.contains("триллер") || lower.contains("мистик") || lower.contains("horror") {
-            return GenreThemeStyle(startColor: Color(hex: "#3D1D2E"), endColor: Color(hex: "#1A141D"), emoji: "🌙")
-        }
-        if lower.contains("приключ") || lower.contains("adventure") {
-            return GenreThemeStyle(startColor: Color(hex: "#1F5246"), endColor: Color(hex: "#152321"), emoji: "🧭")
-        }
-        if lower.contains("фантаст") || lower.contains("меха") || lower.contains("sci-fi") || lower.contains("кибер") {
-            return GenreThemeStyle(startColor: Color(hex: "#1D4A61"), endColor: Color(hex: "#142028"), emoji: "🚀")
-        }
-        if lower.contains("повседнев") || lower.contains("школ") || lower.contains("slice") {
-            return GenreThemeStyle(startColor: Color(hex: "#2E5238"), endColor: Color(hex: "#19241D"), emoji: "🍃")
-        }
-        if lower.contains("спорт") || lower.contains("sport") {
-            return GenreThemeStyle(startColor: Color(hex: "#6B3C1B"), endColor: Color(hex: "#261C15"), emoji: "⚡")
-        }
-        if lower.contains("музык") || lower.contains("music") {
-            return GenreThemeStyle(startColor: Color(hex: "#4B2A63"), endColor: Color(hex: "#1D1724"), emoji: "🎵")
-        }
-        if lower.contains("детектив") || lower.contains("mystery") {
-            return GenreThemeStyle(startColor: Color(hex: "#524126"), endColor: Color(hex: "#211D17"), emoji: "🔍")
-        }
-        return GenreThemeStyle(startColor: Color(hex: "#30384A"), endColor: Color(hex: "#1B1E24"), emoji: "⭐")
-    }
-
-    static func emoji(forResourceName name: String) -> String {
-        let lower = name.lowercased()
-        if lower.contains("heart") || lower.contains("love") { return "❤️" }
-        if lower.contains("star") { return "⭐" }
-        if lower.contains("sakura") || lower.contains("flower") || lower.contains("blossom") { return "🌸" }
-        if lower.contains("moon") || lower.contains("night") { return "🌙" }
-        if lower.contains("fire") || lower.contains("flame") { return "🔥" }
-        if lower.contains("snow") || lower.contains("winter") { return "❄️" }
-        if lower.contains("cat") || lower.contains("neko") || lower.contains("paw") { return "🐾" }
-        if lower.contains("music") || lower.contains("note") { return "🎵" }
-        if lower.contains("sword") || lower.contains("battle") { return "⚔️" }
-        if lower.contains("spark") || lower.contains("magic") { return "✨" }
-        if lower.contains("leaf") || lower.contains("nature") { return "🍃" }
-        if lower.contains("skull") { return "💀" }
-        if lower.contains("crown") { return "👑" }
-        if lower.contains("coffee") { return "☕" }
-        if lower.contains("gamepad") || lower.contains("game") { return "🎮" }
-        return "✨"
     }
 }
 
 // MARK: - Showcase settings and theme picker sheet
 
 struct ProfileShowcaseSettingsSheet: View {
-    let onThemeChanged: () async -> Void
+    let onThemeChanged: (_ themeId: Int, _ reply: ProfileTheme?) async -> Void
     let onOpenFullSettings: () -> Void
 
     @EnvironmentObject private var appState: AppState
@@ -438,7 +402,7 @@ struct ProfileShowcaseSettingsSheet: View {
                             Task { await loadThemes() }
                         }
                     } else if availableThemes.isEmpty {
-                        Text("Доступных тем пока нет. Используется автоматическая тема по любимым жанрам.")
+                        Text("Доступных тем пока нет. Они зависят от любимых жанров, аудитории и тематик в статистике профиля.")
                             .font(.system(size: 13.5))
                             .foregroundStyle(AnixColors.textSecondary)
                             .padding(14)
@@ -516,9 +480,9 @@ struct ProfileShowcaseSettingsSheet: View {
         isSaving = true
         defer { isSaving = false }
         do {
-            try await appState.client.selectProfileTheme(themeId: theme.id)
+            let reply = try await appState.client.selectProfileTheme(themeId: theme.id)
+            await onThemeChanged(theme.id, reply)
             toast = "Тема «\(theme.name)» применена"
-            await onThemeChanged()
             Haptics.success()
         } catch {
             selectedThemeId = previous
