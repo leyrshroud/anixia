@@ -238,6 +238,46 @@ public struct VoiceoversResponse: Decodable, Sendable {
     }
 }
 
+/// `GET /type/all`: every voiceover the service knows.
+public struct VoiceoverCatalog: Decodable, Sendable {
+    public let voiceovers: [Voiceover]
+    public let popularIds: [Int]
+
+    enum CodingKeys: String, CodingKey {
+        case voiceovers = "types"
+        case popularIds = "popular_type_ids"
+    }
+
+    public init(voiceovers: [Voiceover], popularIds: [Int] = []) {
+        self.voiceovers = voiceovers
+        self.popularIds = popularIds
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.voiceovers = try c.decode([Voiceover].self, forKey: .voiceovers)
+        self.popularIds = (try? c.decode([Int].self, forKey: .popularIds)) ?? []
+    }
+
+    /// Popular voiceovers in the server's order and the rest by name, both without `excluded`.
+    public func groups(excluding excluded: Set<Int>) -> (popular: [Voiceover], other: [Voiceover]) {
+        let popular = popularIds
+            .filter { !excluded.contains($0) }
+            .compactMap { id in voiceovers.first { $0.id == id } }
+        let shown = excluded.union(popular.map(\.id))
+        let other = voiceovers
+            .filter { !shown.contains($0.id) }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        return (popular, other)
+    }
+
+    public func matching(_ query: String) -> [Voiceover] {
+        voiceovers
+            .filter { $0.name.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+}
+
 public struct SourcesResponse: Decodable, Sendable {
     public let code: Int
     public let sources: [EpisodeSource]

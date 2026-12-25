@@ -1383,6 +1383,13 @@ public actor AnixClient {
         )
     }
 
+    public func allVoiceovers() async throws -> VoiceoverCatalog {
+        try await sendRequest(
+            path: "/type/all",
+            method: "GET"
+        )
+    }
+
     public func updateNotificationVoiceovers(ids: [Int]) async throws {
         let body = try JSONSerialization.data(withJSONObject: [
             "profileTypeNotificationPreferences": ids

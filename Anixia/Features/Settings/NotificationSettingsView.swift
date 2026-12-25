@@ -9,6 +9,12 @@ final class NotificationSettingsStore: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
     @Published private(set) var busyToggles: Set<NotificationToggle> = []
+    @Published private(set) var catalog: VoiceoverCatalog?
+    @Published private(set) var catalogError: String?
+
+    private var isLoadingCatalog = false
+    private var isSavingVoiceovers = false
+    private var savedVoiceovers: [Voiceover] = []
 
     func load(client: AnixClient, force: Bool = false) async {
         guard force || preferences == nil, !isLoading else { return }
@@ -62,17 +68,36 @@ final class NotificationSettingsStore: ObservableObject {
         }
     }
 
-    func removeVoiceovers(at offsets: IndexSet, client: AnixClient) async throws {
-        guard var prefs = preferences else { return }
-        let previous = prefs.voiceovers
-        prefs.voiceovers.remove(atOffsets: offsets)
-        preferences = prefs
-        do {
-            try await client.updateNotificationVoiceovers(ids: prefs.voiceovers.map(\.id))
-        } catch {
-            preferences?.voiceovers = previous
-            throw error
+    /// Shows the new choice at once. Quick taps are sent one after another, always as the
+    /// latest whole list, so an older request cannot overwrite a newer one.
+    func setVoiceovers(_ voiceovers: [Voiceover], client: AnixClient) async throws {
+        guard let current = preferences?.voiceovers else { return }
+        if !isSavingVoiceovers { savedVoiceovers = current }
+        preferences?.voiceovers = voiceovers
+        guard !isSavingVoiceovers else { return }
+        isSavingVoiceovers = true
+        defer { isSavingVoiceovers = false }
+        while let target = preferences?.voiceovers, Set(target.map(\.id)) != Set(savedVoiceovers.map(\.id)) {
+            do {
+                try await client.updateNotificationVoiceovers(ids: target.map(\.id))
+                savedVoiceovers = target
+            } catch {
+                preferences?.voiceovers = savedVoiceovers
+                throw error
+            }
         }
+    }
+
+    func loadCatalog(client: AnixClient) async {
+        guard catalog == nil, !isLoadingCatalog else { return }
+        isLoadingCatalog = true
+        catalogError = nil
+        do {
+            catalog = try await client.allVoiceovers()
+        } catch {
+            catalogError = error.localizedDescription
+        }
+        isLoadingCatalog = false
     }
 }
 
@@ -288,74 +313,154 @@ private struct NotificationListsPage: View {
 private struct NotificationVoiceoversPage: View {
     @ObservedObject var store: NotificationSettingsStore
     @EnvironmentObject private var appState: AppState
+    @State private var query = ""
+    /// What was selected when the page opened: rows keep their places while being toggled.
+    @State private var initial: [Voiceover] = []
+    @State private var popular: [Voiceover] = []
+    @State private var other: [Voiceover] = []
+    @State private var showsReset = false
     @State private var toast: String?
 
-    private var voiceovers: [Voiceover] { store.preferences?.voiceovers ?? [] }
+    private var selected: [Voiceover] { store.preferences?.voiceovers ?? [] }
+    private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         SettingsScreen(title: "От озвучек") {
-            if voiceovers.isEmpty {
-                SettingsGroup {
-                    SettingsRowContent(
-                        icon: "waveform",
-                        title: "Все озвучки",
-                        subtitle: "Уведомления от любой озвучки"
-                    )
-                }
-            } else {
-                SettingsGroup(footer: "Если убрать все, уведомления будут от любой озвучки.") {
-                    ForEach(Array(voiceovers.enumerated()), id: \.element.id) { index, voiceover in
-                        if index > 0 { SettingsDivider() }
-                        HStack(spacing: 12) {
-                            if !voiceover.icon.isEmpty {
-                                AsyncPosterImage(urlString: voiceover.icon, showsPlaceholderIcon: false)
-                                    .frame(width: 32, height: 32)
-                                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                            } else {
-                                SettingsIcon(systemName: voiceover.isSub ? "captions.bubble.fill" : "waveform")
-                            }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(voiceover.name)
-                                    .font(.system(size: 17))
-                                    .foregroundStyle(AnixColors.textPrimary)
-                                if !voiceover.workers.isEmpty {
-                                    Text(voiceover.workers)
-                                        .font(.system(size: 13.5))
-                                        .foregroundStyle(AnixColors.textSecondary)
-                                        .lineLimit(1)
-                                }
-                            }
-                            Spacer(minLength: 8)
-                            Button {
-                                remove(voiceover)
-                            } label: {
-                                Image(systemName: "minus.circle.fill")
-                                    .font(.system(size: 22))
-                                    .symbolRenderingMode(.palette)
-                                    .foregroundStyle(.white, SettingsStyle.destructive)
-                                    .frame(width: 40, height: 40)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Убрать \(voiceover.name)")
-                        }
-                        .padding(.leading, 16)
-                        .padding(.trailing, 8)
-                        .frame(minHeight: SettingsStyle.rowMinHeight)
+            if let catalog = store.catalog {
+                searchField
+                if trimmedQuery.isEmpty {
+                    allRow
+                    group("Выбранные", initial)
+                    group("Популярные", popular)
+                    group("Остальные", other)
+                } else {
+                    let found = catalog.matching(trimmedQuery)
+                    if found.isEmpty {
+                        Text("Ничего не найдено")
+                            .font(.system(size: 15))
+                            .foregroundStyle(AnixColors.textSecondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 24)
+                    } else {
+                        group(nil, found)
                     }
                 }
+            } else if let error = store.catalogError {
+                SettingsGroup(footer: error) {
+                    SettingsButtonRow(icon: "arrow.clockwise", title: "Загрузить ещё раз") {
+                        Task { await load() }
+                    }
+                }
+            } else {
+                ProgressView()
+                    .tint(SettingsStyle.accent)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 60)
             }
+        }
+        .task { await load() }
+        .confirmationDialog(
+            "Сбросить выбор и получать уведомления от всех озвучек?",
+            isPresented: $showsReset,
+            titleVisibility: .visible
+        ) {
+            Button("Сбросить", role: .destructive) { save([]) }
+            Button("Отмена", role: .cancel) {}
         }
         .anixToast($toast)
     }
 
-    private func remove(_ voiceover: Voiceover) {
-        guard let index = voiceovers.firstIndex(where: { $0.id == voiceover.id }) else { return }
-        Haptics.tap()
+    private var searchField: some View {
+        AnixTextField(placeholder: "Поиск озвучки", text: $query, submitLabel: .search)
+            .overlay(alignment: .trailing) {
+                if !query.isEmpty {
+                    Button {
+                        query = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 17))
+                            .foregroundStyle(AnixColors.textTertiary)
+                            .frame(width: 48, height: 52)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Очистить")
+                }
+            }
+    }
+
+    private var allRow: some View {
+        SettingsGroup {
+            SettingsButtonRow(
+                icon: "waveform",
+                title: "Все озвучки",
+                accessory: selected.isEmpty ? .checkmark : .none
+            ) {
+                if !selected.isEmpty { showsReset = true }
+            }
+            .accessibilityAddTraits(selected.isEmpty ? .isSelected : [])
+        }
+    }
+
+    @ViewBuilder
+    private func group(_ header: String?, _ voiceovers: [Voiceover]) -> some View {
+        if !voiceovers.isEmpty {
+            let selectedIds = Set(selected.map(\.id))
+            SettingsGroup(header: header) {
+                LazyVStack(spacing: 0) {
+                    ForEach(voiceovers) { voiceover in
+                        if voiceover.id != voiceovers.first?.id { SettingsDivider() }
+                        row(voiceover, isSelected: selectedIds.contains(voiceover.id))
+                    }
+                }
+            }
+        }
+    }
+
+    private func row(_ voiceover: Voiceover, isSelected: Bool) -> some View {
+        Button {
+            Haptics.selection()
+            save(isSelected ? selected.filter { $0.id != voiceover.id } : selected + [voiceover])
+        } label: {
+            HStack(spacing: 12) {
+                if voiceover.icon.isEmpty {
+                    SettingsIcon(systemName: voiceover.isSub ? "captions.bubble.fill" : "waveform")
+                } else {
+                    AsyncPosterImage(urlString: voiceover.icon, showsPlaceholderIcon: false)
+                        .frame(width: 32, height: 32)
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                }
+                Text(voiceover.name)
+                    .font(.system(size: 17))
+                    .foregroundStyle(AnixColors.textPrimary)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(SettingsStyle.accent)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+            .frame(minHeight: SettingsStyle.rowMinHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SettingsRowButtonStyle())
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func load() async {
+        await store.loadCatalog(client: appState.client)
+        guard let catalog = store.catalog, popular.isEmpty, other.isEmpty else { return }
+        initial = selected
+        (popular, other) = catalog.groups(excluding: Set(selected.map(\.id)))
+    }
+
+    private func save(_ voiceovers: [Voiceover]) {
         Task {
             do {
-                try await store.removeVoiceovers(at: IndexSet(integer: index), client: appState.client)
-                Haptics.success()
+                try await store.setVoiceovers(voiceovers, client: appState.client)
             } catch {
                 Haptics.error()
                 toast = error.localizedDescription
