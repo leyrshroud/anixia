@@ -87,35 +87,43 @@ public struct PlayerSettings: Codable, Equatable, Sendable {
     public var preferredQuality: PreferredQuality
     public var autoPlayNext: Bool
     public var autoSkipOpening: Bool
+    public var autoSkipEnding: Bool
     public var skipForwardSeconds: Int
     public var playbackSpeed: Double
     public var rememberSelection: Bool
     public var openingSkipSeconds: Int
     public var startInLandscape: Bool
+    /// «Улучшение»: sharpens the picture on the fly (Anime4K).
+    public var videoEnhancement: Bool
 
     public init(
         preferredQuality: PreferredQuality = .q720,
         autoPlayNext: Bool = true,
         autoSkipOpening: Bool = false,
+        autoSkipEnding: Bool = false,
         skipForwardSeconds: Int = 10,
         playbackSpeed: Double = 1.0,
         rememberSelection: Bool = true,
         openingSkipSeconds: Int = 85,
-        startInLandscape: Bool = false
+        startInLandscape: Bool = false,
+        videoEnhancement: Bool = false
     ) {
         self.preferredQuality = preferredQuality
         self.autoPlayNext = autoPlayNext
         self.autoSkipOpening = autoSkipOpening
+        self.autoSkipEnding = autoSkipEnding
         self.skipForwardSeconds = skipForwardSeconds
         self.playbackSpeed = playbackSpeed
         self.rememberSelection = rememberSelection
         self.openingSkipSeconds = openingSkipSeconds
         self.startInLandscape = startInLandscape
+        self.videoEnhancement = videoEnhancement
     }
 
     enum CodingKeys: String, CodingKey {
         case preferredQuality, autoPlayNext, autoSkipOpening, skipForwardSeconds
         case playbackSpeed, rememberSelection, openingSkipSeconds, startInLandscape
+        case autoSkipEnding, videoEnhancement
     }
 
     /// Every field falls back to its default, so adding new settings never resets the old ones.
@@ -130,6 +138,8 @@ public struct PlayerSettings: Codable, Equatable, Sendable {
         rememberSelection = (try? c.decode(Bool.self, forKey: .rememberSelection)) ?? d.rememberSelection
         openingSkipSeconds = max((try? c.decode(Int.self, forKey: .openingSkipSeconds)) ?? d.openingSkipSeconds, 0)
         startInLandscape = (try? c.decode(Bool.self, forKey: .startInLandscape)) ?? d.startInLandscape
+        autoSkipEnding = (try? c.decode(Bool.self, forKey: .autoSkipEnding)) ?? d.autoSkipEnding
+        videoEnhancement = (try? c.decode(Bool.self, forKey: .videoEnhancement)) ?? d.videoEnhancement
     }
 }
 

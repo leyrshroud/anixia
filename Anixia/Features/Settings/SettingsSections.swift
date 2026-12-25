@@ -36,6 +36,17 @@ struct PlaybackSettingsView: View {
                     footer: "Если такого качества нет, включится ближайшее меньшее.",
                     onSelect: { quality in appState.updateSettings { $0.player.preferredQuality = quality } }
                 )
+                SettingsDivider()
+                SettingsToggleRow(
+                    icon: "wand.and.stars",
+                    title: "Улучшение",
+                    subtitle: VideoEnhancer.isSupported
+                        ? "Делает картинку чётче, но быстрее расходует заряд"
+                        : "Устройство не поддерживает улучшение видео",
+                    isOn: appState.settingBinding(\.player.videoEnhancement)
+                )
+                .disabled(!VideoEnhancer.isSupported)
+                .opacity(VideoEnhancer.isSupported ? 1 : 0.5)
             }
 
             SettingsGroup(header: "Плеер") {
@@ -49,6 +60,12 @@ struct PlaybackSettingsView: View {
                     icon: "forward.fill",
                     title: "Пропускать опенинг",
                     isOn: appState.settingBinding(\.player.autoSkipOpening)
+                )
+                SettingsDivider()
+                SettingsToggleRow(
+                    icon: "forward.frame.fill",
+                    title: "Пропускать эндинг",
+                    isOn: appState.settingBinding(\.player.autoSkipEnding)
                 )
                 SettingsDivider()
                 SettingsToggleRow(

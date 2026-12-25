@@ -4,8 +4,8 @@ import AVKit
 import AVFoundation
 import AnixCore
 
-/// Full-screen player: blurred-poster loading veil, a flat
-/// `--player-dim` HUD, a `40pt` touch scrubber, a text speed button and floating skip /
+/// Full-screen player: blurred-poster loading veil, a flat dimmed HUD, a touch scrubber with the
+/// opening and ending marked on it, speed and quality panels, a touch lock and floating skip /
 /// auto-next cards. Always dark, regardless of the app theme.
 struct PlayerView: View {
     @StateObject private var controller: PlayerController
@@ -17,15 +17,15 @@ struct PlayerView: View {
     @State private var hideTask: Task<Void, Never>?
     @State private var isScrubbing = false
     @State private var scrubTime: Double = 0
-    @State private var showEpisodes = false
     @State private var seekFeedback: SeekFeedback?
     @State private var seekFeedbackTask: Task<Void, Never>?
     @State private var pipTrigger = PiPTrigger()
-    @State private var isFillMode = false
+    @State private var scaleMode = VideoScaleMode.fit
+    @State private var panel: PlayerPanel?
+    @State private var isLocked = false
     @State private var isLandscape = false
 
     private let palette = PlayerPalette()
-    private static let rates: [Float] = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
 
     init(context: PlayerLaunchContext, appState: AppState) {
         _controller = StateObject(wrappedValue: PlayerController(context: context, appState: appState))
@@ -39,18 +39,34 @@ struct PlayerView: View {
         isScrubbing ? scrubTime : controller.currentTime
     }
 
-    private var horizontalPadding: CGFloat {
-        isLandscape ? 24 : 8
+    private var showsControls: Bool {
+        isHUDVisible && !isLocked && !controller.isLoading && controller.errorMessage == nil
+    }
+
+    /// Keeps the controls inside the picture: a 16:9 video leaves black bars at the sides of a phone
+    /// in landscape, and buttons hanging over their edge look broken.
+    private func sideInset(in proxy: GeometryProxy) -> CGFloat {
+        let margin: CGFloat = 16
+        let safeArea = proxy.safeAreaInsets
+        let width = proxy.size.width + safeArea.leading + safeArea.trailing
+        let height = proxy.size.height + safeArea.top + safeArea.bottom
+        guard width > height, scaleMode == .fit else { return margin }
+        let bar = max(0, (width - height * controller.videoAspect) / 2)
+        let inset = max(margin, bar + margin - min(safeArea.leading, safeArea.trailing))
+        // A very narrow video must not squeeze the controls.
+        return min(inset, max(margin, (proxy.size.width - 440) / 2))
     }
 
     var body: some View {
         GeometryReader { proxy in
+            let inset = sideInset(in: proxy)
             ZStack {
                 Color.black.ignoresSafeArea()
 
                 AVPlayerContainerView(
                     player: controller.player,
-                    videoGravity: isFillMode ? .resizeAspectFill : .resizeAspect,
+                    enhancer: controller.enhancer,
+                    videoGravity: scaleMode.gravity,
                     pipTrigger: pipTrigger,
                     onPiPPossibleChange: { possible in controller.isPiPPossible = possible },
                     onPiPActiveChange: { active in controller.isPiPActive = active }
@@ -66,7 +82,7 @@ struct PlayerView: View {
                 }
 
                 if controller.isLoading && controller.errorMessage == nil {
-                    loadingVeil
+                    loadingVeil(inset: inset)
                         .transition(.opacity)
                 } else {
                     if controller.isBuffering && controller.errorMessage == nil {
@@ -74,18 +90,32 @@ struct PlayerView: View {
                             .allowsHitTesting(false)
                     }
 
-                    if isHUDVisible && controller.errorMessage == nil {
-                        hud
-                            .transition(.opacity)
+                    if isHUDVisible && panel == nil && controller.errorMessage == nil {
+                        Group {
+                            if isLocked {
+                                lockedOverlay(inset: inset)
+                            } else {
+                                hud(inset: inset)
+                            }
+                        }
+                        .transition(.opacity)
                     }
                 }
 
                 if let error = controller.errorMessage {
-                    errorOverlay(error)
+                    errorOverlay(error, inset: inset)
                 }
 
-                floatingOverlays
+                bottomArea(inset: inset)
+                    .opacity(panel == nil ? 1 : 0)
+                    .allowsHitTesting(panel == nil)
+
+                if let panel {
+                    panelOverlay(panel)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
+            .anixToast($controller.notice, bottomPadding: 112)
             .onAppear {
                 isLandscape = proxy.size.width > proxy.size.height
             }
@@ -97,8 +127,12 @@ struct PlayerView: View {
         .statusBarHidden(!isHUDVisible)
         .persistentSystemOverlays(isHUDVisible ? .automatic : .hidden)
         .animation(.easeInOut(duration: 0.25), value: isHUDVisible)
+        .animation(.easeInOut(duration: 0.25), value: scaleMode)
         .animation(.easeInOut(duration: 0.3), value: controller.isLoading)
-        .animation(.easeInOut(duration: 0.2), value: controller.activeSkipPrompt)
+        .animation(.easeInOut(duration: 0.2), value: controller.skipPrompt.segment)
+        .animation(.easeInOut(duration: 0.2), value: controller.skipPrompt.showsWithoutControls)
+        .animation(.spring(response: 0.35, dampingFraction: 0.9), value: panel)
+        .animation(.easeInOut(duration: 0.2), value: isLocked)
         .animation(.easeInOut(duration: 0.2), value: controller.autoNextCountdown)
         .onAppear {
             controller.start()
@@ -123,20 +157,18 @@ struct PlayerView: View {
         .onChange(of: controller.currentEpisodeIndex) { _ in
             showHUD()
         }
-        .sheet(isPresented: $showEpisodes) {
-            PlayerEpisodesDrawer(controller: controller) {
-                showEpisodes = false
+        .onChange(of: controller.errorMessage) { message in
+            if message != nil {
+                isLocked = false
+                panel = nil
             }
-            .preferredColorScheme(.dark)
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.hidden)
         }
     }
 
     // MARK: - Loading veil
 
-    /// Blurred poster + `imageVeil` + `48pt` spinning accent ring while a stream resolves.
-    private var loadingVeil: some View {
+    /// Blurred poster + `imageVeil` + `48pt` spinning ring while a stream resolves.
+    private func loadingVeil(inset: CGFloat) -> some View {
         ZStack {
             AsyncPosterImage(urlString: controller.context.release.image, showsPlaceholderIcon: false)
                 .blur(radius: 32)
@@ -165,13 +197,13 @@ struct PlayerView: View {
 
             VStack {
                 HStack {
-                    hudButton("arrow.left", label: "Закрыть плеер") { close() }
+                    backButton
                     Spacer()
                 }
                 Spacer()
             }
-            .padding(.horizontal, horizontalPadding)
-            .padding(.top, 4)
+            .padding(.horizontal, inset)
+            .padding(.vertical, verticalPadding)
         }
     }
 
@@ -198,6 +230,10 @@ struct PlayerView: View {
     }
 
     private func doubleTapSeek(forward: Bool) {
+        guard !isLocked else {
+            showHUD()
+            return
+        }
         let delta = Double(skipSeconds) * (forward ? 1 : -1)
         controller.seekBy(delta)
         Haptics.tap()
@@ -239,292 +275,362 @@ struct PlayerView: View {
 
     // MARK: - HUD
 
-    private var hud: some View {
-        ZStack {
-            palette.playerDim
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
+    private var verticalPadding: CGFloat {
+        isLandscape ? 12 : 4
+    }
 
-            VStack(spacing: 0) {
+    private func hud(inset: CGFloat) -> some View {
+        ZStack {
+            hudDim
+            VStack {
                 topBar
                 Spacer()
-                bottomBar
             }
-            .padding(.horizontal, horizontalPadding)
-            .padding(.vertical, 4)
+            .padding(.horizontal, inset)
+            .padding(.vertical, verticalPadding)
 
             centerControls
         }
     }
 
+    /// Darker at the edges, where the text is, and light in the middle, so the picture stays visible.
+    private var hudDim: some View {
+        LinearGradient(
+            stops: [
+                .init(color: .black.opacity(0.7), location: 0),
+                .init(color: .black.opacity(0.25), location: 0.3),
+                .init(color: .black.opacity(0.25), location: 0.6),
+                .init(color: .black.opacity(0.75), location: 1)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+
     private var topBar: some View {
-        HStack(spacing: 4) {
-            hudButton("arrow.left", label: "Закрыть плеер") { close() }
+        HStack(spacing: 12) {
+            backButton
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(controller.context.release.displayTitle)
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(palette.onImage)
                     .lineLimit(1)
-                Text(episodeSubtitle)
-                    .font(.system(size: 12))
+                Text(episodeLine)
+                    .font(.system(size: 13))
                     .foregroundStyle(palette.onImage.opacity(0.72))
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            if controller.isPiPPossible {
-                hudButton(controller.isPiPActive ? "pip.exit" : "pip.enter", label: "Картинка в картинке") {
-                    pipTrigger.toggle()
+            PlayerControlGroup {
+                airPlayButton
+                if controller.episodes.count > 1 {
+                    hudButton("list.bullet", label: "Список серий") {
+                        showPanel(.episodes)
+                    }
+                }
+                hudButton("lock.open", label: "Заблокировать экран") {
+                    isLocked = true
                 }
             }
+        }
+    }
 
-            AirPlayRoutePickerView(
-                tintColor: UIColor(palette.onImage),
-                activeTintColor: UIColor(palette.accentSolid)
-            )
-            .frame(width: 48, height: 48)
+    private var backButton: some View {
+        PlayerControlGroup {
+            hudButton("chevron.left", label: "Закрыть плеер") { close() }
+        }
+    }
+
+    /// The system picker draws a larger icon that cannot be resized, so it stays invisible and only
+    /// takes the touches.
+    private var airPlayButton: some View {
+        hudIcon("airplayvideo", color: controller.isExternalPlaybackActive ? palette.airPlayActive : palette.onImage)
+            .overlay {
+                AirPlayRoutePickerView(tintColor: .clear, activeTintColor: .clear)
+            }
+            .accessibilityElement(children: .contain)
             .accessibilityLabel("AirPlay")
-
-            if controller.episodes.count > 1 {
-                hudButton("list.bullet", label: "Список серий") {
-                    showEpisodes = true
-                    showHUD(autoHide: false)
-                }
-            }
-
-            settingsMenu
-        }
-        .frame(height: 56)
     }
 
-    private var episodeSubtitle: String {
-        let parts = [
-            controller.currentEpisode.displayName,
-            controller.context.voiceover.name,
-            controller.selectedStream?.quality.label ?? ""
-        ]
-        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
-    private var settingsMenu: some View {
-        Menu {
-            if !controller.availableStreams.isEmpty {
-                Section("Качество") {
-                    ForEach(controller.availableStreams) { stream in
-                        Button {
-                            controller.selectStream(stream)
-                        } label: {
-                            if stream.id == controller.selectedStream?.id {
-                                Label(stream.quality.label, systemImage: "checkmark")
-                            } else {
-                                Text(stream.quality.label)
-                            }
-                        }
+    /// Only the unlock button: everything else ignores touches until it is pressed.
+    private func lockedOverlay(inset: CGFloat) -> some View {
+        VStack {
+            HStack {
+                Spacer()
+                PlayerControlGroup {
+                    hudButton("lock.fill", label: "Разблокировать экран") {
+                        isLocked = false
                     }
                 }
             }
-
-            Section {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.25)) { isFillMode.toggle() }
-                } label: {
-                    Label(
-                        isFillMode ? "Вписать в экран" : "Заполнить экран",
-                        systemImage: isFillMode ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
-                    )
-                }
-                Button {
-                    rotate(toLandscape: !isLandscape)
-                } label: {
-                    Label(isLandscape ? "Портретная ориентация" : "Горизонтальная ориентация", systemImage: "rotate.right")
-                }
-            }
-
-            if !controller.resolverName.isEmpty {
-                Section {
-                    Button {} label: {
-                        Label("Источник: \(controller.resolverName)", systemImage: "server.rack")
-                    }
-                    .disabled(true)
-                }
-            }
-        } label: {
-            hudIcon("gearshape")
+            Spacer()
         }
-        .accessibilityLabel("Настройки воспроизведения")
+        .padding(.horizontal, inset)
+        .padding(.vertical, verticalPadding)
     }
 
     private var centerControls: some View {
-        HStack(spacing: isLandscape ? 72 : 48) {
-            Button {
-                Haptics.tap()
-                controller.seekBy(-Double(skipSeconds))
-                scheduleHide()
-            } label: {
-                Image(systemName: "gobackward.\(validSkipSymbolSeconds)")
-                    .font(.system(size: 28, weight: .regular))
-                    .frame(width: 56, height: 56)
-                    .contentShape(Circle())
+        HStack(spacing: isLandscape ? 40 : 28) {
+            if controller.episodes.count > 1 {
+                roundButton(
+                    "backward.end.fill",
+                    label: "Предыдущая серия",
+                    size: 52,
+                    isEnabled: controller.hasPreviousEpisode
+                ) {
+                    controller.playPrevious()
+                }
             }
-            .accessibilityLabel("Назад на \(skipSeconds) секунд")
 
-            Button {
-                Haptics.tap()
+            roundButton(
+                controller.isPlaying ? "pause.fill" : "play.fill",
+                label: controller.isPlaying ? "Пауза" : "Воспроизвести",
+                size: 72
+            ) {
                 controller.togglePlayPause()
-            } label: {
-                Image(systemName: controller.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 32, weight: .regular))
-                    .frame(width: 72, height: 72)
-                    .background(Circle().fill(palette.coverButton))
             }
-            .accessibilityLabel(controller.isPlaying ? "Пауза" : "Воспроизвести")
             .opacity(controller.isBuffering ? 0 : 1)
 
-            Button {
-                Haptics.tap()
-                controller.seekBy(Double(skipSeconds))
-                scheduleHide()
-            } label: {
-                Image(systemName: "goforward.\(validSkipSymbolSeconds)")
-                    .font(.system(size: 28, weight: .regular))
-                    .frame(width: 56, height: 56)
-                    .contentShape(Circle())
+            if controller.episodes.count > 1 {
+                roundButton(
+                    "forward.end.fill",
+                    label: "Следующая серия",
+                    size: 52,
+                    isEnabled: controller.hasNextEpisode
+                ) {
+                    controller.playNext()
+                }
             }
-            .accessibilityLabel("Вперёд на \(skipSeconds) секунд")
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(palette.onImage)
     }
 
-    /// SF Symbols only exist for specific skip intervals.
-    private var validSkipSymbolSeconds: Int {
-        let supported = [5, 10, 15, 30, 45, 60, 75, 90]
-        return supported.min { abs($0 - skipSeconds) < abs($1 - skipSeconds) } ?? 10
+    private func roundButton(
+        _ systemName: String,
+        label: String,
+        size: CGFloat,
+        isEnabled: Bool = true,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
+            Image(systemName: systemName)
+                .font(.system(size: size * 0.4, weight: .medium))
+                .foregroundStyle(palette.onImage.opacity(isEnabled ? 1 : 0.35))
+                .frame(width: size, height: size)
+                .playerGlass(in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .accessibilityLabel(label)
+    }
+
+    // MARK: - Bottom area (next episode card, skip button, timeline)
+
+    /// One column with a common trailing edge. When the controls hide, the skip button slides down
+    /// to the place they have left.
+    private func bottomArea(inset: CGFloat) -> some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            Spacer(minLength: 0)
+            if let countdown = controller.autoNextCountdown, controller.hasNextEpisode {
+                autoNextCard(countdown)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+            if let segment = visibleSkipSegment {
+                skipButton(segment.buttonTitle, systemImage: "forward.end.fill") {
+                    controller.skipActiveSegment()
+                }
+                .transition(.opacity)
+            } else if showsControls, showsOpeningSkipButton {
+                skipButton(AnixFormat.time(Double(openingSkipSeconds)), systemImage: "forward.fill") {
+                    controller.seekBy(TimeInterval(openingSkipSeconds))
+                }
+                .accessibilityLabel("Перемотать опенинг на \(openingSkipSeconds) секунд")
+                .transition(.opacity)
+            }
+            if showsControls {
+                bottomBar
+                    .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.horizontal, inset)
+        .padding(.vertical, verticalPadding)
+    }
+
+    private func skipButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.tap()
+            action()
+            if isHUDVisible { scheduleHide() }
+        } label: {
+            HStack(spacing: 8) {
+                Text(title)
+                    .font(.system(size: 15, weight: .medium).monospacedDigit())
+                Image(systemName: systemImage)
+                    .font(.system(size: 13, weight: .medium))
+            }
+            .foregroundStyle(palette.onImage)
+            .padding(.horizontal, 16)
+            .frame(height: PlayerControlMetrics.height)
+            .playerGlass(in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private var bottomBar: some View {
-        VStack(spacing: 0) {
-            PlayerScrubber(
-                currentTime: displayedTime,
-                duration: controller.duration,
-                bufferedTime: controller.bufferedTime,
-                trackColor: palette.videoTrack,
-                bufferColor: palette.videoBuffer,
-                progressColor: palette.accentSolid,
-                thumbColor: palette.accentSolid,
-                isScrubbing: $isScrubbing,
-                onScrub: { time in
-                    scrubTime = time
-                    showHUD(autoHide: false)
-                },
-                onCommit: { time in
-                    controller.seek(to: time)
-                    scheduleHide()
-                }
-            )
-            .padding(.horizontal, 8)
+        VStack(spacing: 4) {
+            HStack(spacing: 12) {
+                timeLabel(displayedTime)
+                PlayerScrubber(
+                    currentTime: displayedTime,
+                    duration: controller.duration,
+                    bufferedTime: controller.bufferedTime,
+                    segments: controller.skipMarks?.segments.map(\.range) ?? [],
+                    trackColor: palette.videoTrack,
+                    bufferColor: palette.videoBuffer,
+                    segmentColor: palette.warningText,
+                    progressColor: palette.accentSolid,
+                    thumbColor: palette.accentSolid,
+                    isScrubbing: $isScrubbing,
+                    onScrub: { time in
+                        scrubTime = time
+                        showHUD(autoHide: false)
+                    },
+                    onCommit: { time in
+                        controller.seek(to: time)
+                        scheduleHide()
+                    }
+                )
+                timeLabel(controller.duration)
+            }
 
-            HStack(spacing: 4) {
-                Group {
-                    if controller.duration > 0 {
-                        Text("\(AnixFormat.time(displayedTime)) / \(AnixFormat.time(controller.duration))")
-                    } else {
-                        Text(AnixFormat.time(displayedTime))
+            HStack(spacing: 8) {
+                PlayerControlGroup {
+                    textButton(
+                        PlayerPanelView.rateTitle(controller.playbackRate),
+                        label: "Скорость воспроизведения"
+                    ) {
+                        showPanel(.speed)
+                    }
+                    if let quality = controller.selectedStream?.quality {
+                        textButton(
+                            quality.label,
+                            systemImage: controller.isEnhancementEnabled ? "wand.and.stars" : nil,
+                            label: "Качество"
+                        ) {
+                            showPanel(.quality)
+                        }
                     }
                 }
-                .font(.system(size: 12, weight: .medium).monospacedDigit())
-                .foregroundStyle(palette.onImage)
-                .padding(.leading, 8)
 
-                Spacer(minLength: 8)
+                Spacer(minLength: 0)
 
-                if openingSkipSeconds > 0 {
-                    openingSkipButton
-                }
-
-                speedMenu
-
-                if controller.episodes.count > 1 {
-                    hudButton("backward.end.fill", label: "Предыдущая серия") {
-                        controller.playPrevious()
+                PlayerControlGroup {
+                    hudButton(
+                        "rectangle.landscape.rotate",
+                        label: isLandscape ? "Портретная ориентация" : "Горизонтальная ориентация"
+                    ) {
+                        rotate(toLandscape: !isLandscape)
                     }
-                    .disabled(!controller.hasPreviousEpisode)
-                    .opacity(controller.hasPreviousEpisode ? 1 : 0.38)
-
-                    hudButton("forward.end.fill", label: "Следующая серия") {
-                        controller.playNext()
+                    if controller.isPiPPossible {
+                        hudButton(controller.isPiPActive ? "pip.exit" : "pip.enter", label: "Картинка в картинке") {
+                            pipTrigger.toggle()
+                        }
                     }
-                    .disabled(!controller.hasNextEpisode)
-                    .opacity(controller.hasNextEpisode ? 1 : 0.38)
+                    hudButton(scaleMode.next.icon, label: "Масштаб: \(scaleMode.title)") {
+                        scaleMode = scaleMode.next
+                        controller.notice = scaleMode.title
+                    }
                 }
             }
-            .frame(height: 48)
         }
-        .padding(.bottom, 4)
+    }
+
+    private func timeLabel(_ time: Double) -> some View {
+        Text(AnixFormat.time(time))
+            .font(.system(size: 13, weight: .medium).monospacedDigit())
+            .foregroundStyle(palette.onImage)
+            .fixedSize()
+    }
+
+    private func textButton(
+        _ title: String,
+        systemImage: String? = nil,
+        label: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
+            HStack(spacing: 5) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .font(.system(size: 13, weight: .medium))
+                }
+                Text(title)
+                    .font(.system(size: 15, weight: .medium).monospacedDigit())
+                    .lineLimit(1)
+            }
+            .foregroundStyle(palette.onImage)
+            .padding(.horizontal, 12)
+            .frame(minWidth: 48)
+            .frame(height: PlayerControlMetrics.height)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityValue(title)
+    }
+
+    // MARK: - Panels
+
+    private func showPanel(_ newPanel: PlayerPanel) {
+        panel = newPanel
+        showHUD(autoHide: false)
+    }
+
+    private func closePanel() {
+        panel = nil
+        scheduleHide()
+    }
+
+    private func panelOverlay(_ panel: PlayerPanel) -> some View {
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(0.001)
+                .ignoresSafeArea()
+                .onTapGesture { closePanel() }
+                .accessibilityHidden(true)
+            PlayerPanelView(controller: controller, panel: panel, onClose: closePanel)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 8)
+        }
+    }
+
+    // MARK: - Opening rewind
+
+    /// Not needed when the episode has marks: the skip button knows the exact place.
+    private var showsOpeningSkipButton: Bool {
+        openingSkipSeconds > 0 && controller.skipMarks == nil && controller.autoNextCountdown == nil
     }
 
     private var openingSkipSeconds: Int {
         max(appState.settings.player.openingSkipSeconds, 0)
     }
 
-    /// «Перемотка опенинга»: jumps forward by the time set in Settings → Воспроизведение.
-    private var openingSkipButton: some View {
-        Button {
-            Haptics.tap()
-            controller.seekBy(TimeInterval(openingSkipSeconds))
-            scheduleHide()
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "forward.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                Text(AnixFormat.time(Double(openingSkipSeconds)))
-                    .font(.system(size: 14, weight: .medium).monospacedDigit())
-            }
-            .foregroundStyle(palette.onImage)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 32)
-            .background(Capsule().fill(palette.coverButton))
-            .frame(height: 48)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Перемотать опенинг на \(openingSkipSeconds) секунд")
-    }
-
-    /// Text speed button: «1×», «1,25×»…
-    private var speedMenu: some View {
-        Menu {
-            Picker("Скорость", selection: Binding(
-                get: { Self.rates.min { abs($0 - controller.playbackRate) < abs($1 - controller.playbackRate) } ?? 1 },
-                set: { controller.setRate($0) }
-            )) {
-                ForEach(Self.rates, id: \.self) { rate in
-                    Text(rate == 1 ? "Обычная (1×)" : Self.rateTitle(rate)).tag(rate)
-                }
-            }
-        } label: {
-            Text(Self.rateTitle(controller.playbackRate))
-                .font(.system(size: 14, weight: .medium).monospacedDigit())
-                .foregroundStyle(palette.onImage)
-                .padding(.horizontal, 12)
-                .frame(minWidth: 48, minHeight: 32)
-                .background(Capsule().fill(palette.coverButton))
-                .frame(height: 48)
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel("Скорость воспроизведения")
-    }
-
-    static func rateTitle(_ rate: Float) -> String {
-        String(format: "%g", rate).replacingOccurrences(of: ".", with: ",") + "×"
-    }
-
-    private func hudIcon(_ systemName: String) -> some View {
+    private func hudIcon(_ systemName: String, color: Color? = nil) -> some View {
         Image(systemName: systemName)
-            .font(.system(size: 20, weight: .regular))
-            .foregroundStyle(palette.onImage)
-            .frame(width: 48, height: 48)
+            .font(.system(size: 17, weight: .medium))
+            .foregroundStyle(color ?? palette.onImage)
+            .frame(width: 46, height: PlayerControlMetrics.height)
             .contentShape(Rectangle())
     }
 
@@ -540,43 +646,9 @@ struct PlayerView: View {
         .accessibilityLabel(label)
     }
 
-    // MARK: - Floating overlays (skip pill, auto-next card)
-
-    private var floatingOverlays: some View {
-        VStack {
-            Spacer()
-            HStack {
-                Spacer()
-                VStack(alignment: .trailing, spacing: 12) {
-                    if let countdown = controller.autoNextCountdown, controller.hasNextEpisode {
-                        autoNextCard(countdown)
-                            .transition(.move(edge: .trailing).combined(with: .opacity))
-                    }
-                    if let prompt = controller.activeSkipPrompt {
-                        Button {
-                            Haptics.tap()
-                            controller.skipActiveSegment()
-                        } label: {
-                            HStack(spacing: 8) {
-                                Text(prompt.title)
-                                Image(systemName: "forward.end.fill")
-                                    .font(.system(size: 13))
-                            }
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(palette.onImage)
-                            .padding(.horizontal, 20)
-                            .frame(height: 40)
-                            .background(Capsule().fill(palette.imageVeil))
-                            .overlay(Capsule().strokeBorder(palette.onImage.opacity(0.48), lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
-                    }
-                }
-            }
-            .padding(.horizontal, isLandscape ? 32 : 16)
-            .padding(.bottom, isHUDVisible ? 112 : 24)
-        }
+    private var visibleSkipSegment: SkipSegment? {
+        guard !isLocked, isHUDVisible || controller.skipPrompt.showsWithoutControls else { return nil }
+        return controller.skipPrompt.segment
     }
 
     private func autoNextCard(_ countdown: Int) -> some View {
@@ -618,7 +690,7 @@ struct PlayerView: View {
                         .foregroundStyle(palette.text)
                         .frame(maxWidth: .infinity)
                         .frame(height: 40)
-                        .background(Capsule().fill(palette.surfaceRaised))
+                        .background(Capsule().fill(palette.card))
                 }
                 .buttonStyle(.plain)
 
@@ -639,16 +711,28 @@ struct PlayerView: View {
         }
         .padding(16)
         .frame(width: 300)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(palette.surface)
-        )
+        .playerGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous), dim: 0.5)
         .shadow(color: .black.opacity(0.4), radius: 16, y: 6)
     }
 
     // MARK: - Error
 
-    private func errorOverlay(_ message: String) -> some View {
+    private func errorButton(_ title: String, isPrimary: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
+            Text(title)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(isPrimary ? palette.accentOnSolid : palette.onImage)
+                .padding(.horizontal, 24)
+                .frame(height: 48)
+                .background(isPrimary ? palette.accentSolid : palette.coverButton, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func errorOverlay(_ message: String, inset: CGFloat) -> some View {
         ZStack {
             AsyncPosterImage(urlString: controller.context.release.image, showsPlaceholderIcon: false)
                 .blur(radius: 32)
@@ -674,10 +758,10 @@ struct PlayerView: View {
                     .padding(.horizontal, 24)
 
                 HStack(spacing: 12) {
-                    AnixFilledButton("Закрыть", kind: .neutral, height: 48, fullWidth: false) {
+                    errorButton("Закрыть", isPrimary: false) {
                         close()
                     }
-                    AnixFilledButton("Повторить", systemImage: "arrow.clockwise", height: 48, fullWidth: false) {
+                    errorButton("Повторить", isPrimary: true) {
                         let index = controller.currentEpisodeIndex
                         let time = controller.currentTime
                         Task { await controller.loadEpisode(at: index, resumeAt: time) }
@@ -687,23 +771,23 @@ struct PlayerView: View {
 
                 if controller.episodes.count > 1 {
                     Button("Выбрать другую серию") {
-                        showEpisodes = true
+                        showPanel(.episodes)
                     }
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(palette.accentText)
+                    .foregroundStyle(palette.onImage)
                 }
             }
             .padding(.horizontal, 24)
 
             VStack {
                 HStack {
-                    hudButton("arrow.left", label: "Закрыть плеер") { close() }
+                    backButton
                     Spacer()
                 }
                 Spacer()
             }
-            .padding(.horizontal, horizontalPadding)
-            .padding(.top, 4)
+            .padding(.horizontal, inset)
+            .padding(.vertical, verticalPadding)
         }
     }
 
@@ -732,7 +816,7 @@ struct PlayerView: View {
         hideTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 3_500_000_000)
             guard !Task.isCancelled else { return }
-            guard controller.isPlaying, !isScrubbing, !showEpisodes, controller.errorMessage == nil else { return }
+            guard controller.isPlaying, !isScrubbing, panel == nil, controller.errorMessage == nil else { return }
             isHUDVisible = false
         }
     }
@@ -755,6 +839,23 @@ struct PlayerView: View {
     }
 }
 
+// MARK: - Control style
+
+/// Buttons sharing one translucent capsule: equal cells make icons of different shape look even.
+private struct PlayerControlGroup<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        HStack(spacing: 0) { content }
+            .padding(.horizontal, 2)
+            .playerGlass(in: Capsule())
+    }
+}
+
+private enum PlayerControlMetrics {
+    static let height: CGFloat = 44
+}
+
 // MARK: - Seek feedback model
 
 private struct SeekFeedback: Equatable {
@@ -764,7 +865,7 @@ private struct SeekFeedback: Equatable {
 
 // MARK: - Spinner
 
-/// `48pt` accent ring spinning over a faint track.
+/// `48pt` ring spinning over a faint track.
 private struct PlayerSpinnerRing: View {
     let color: Color
     let track: Color
@@ -791,13 +892,15 @@ private struct PlayerSpinnerRing: View {
 
 // MARK: - Scrubber
 
-/// `40pt`-tall touch scrubber: buffered range, accent progress and a thumb that grows while dragging.
+/// `40pt`-tall touch scrubber: buffered range, played part and a thumb that grows while dragging.
 private struct PlayerScrubber: View {
     let currentTime: Double
     let duration: Double
     let bufferedTime: Double
+    let segments: [SkipRange]
     let trackColor: Color
     let bufferColor: Color
+    let segmentColor: Color
     let progressColor: Color
     let thumbColor: Color
     @Binding var isScrubbing: Bool
@@ -824,6 +927,14 @@ private struct PlayerScrubber: View {
                 Capsule()
                     .fill(progressColor)
                     .frame(width: width * fraction(currentTime), height: barHeight)
+                ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
+                    let start = fraction(segment.start), end = fraction(segment.end)
+                    Capsule()
+                        .fill(segmentColor)
+                        .frame(width: max(width * (end - start), 3), height: barHeight)
+                        .offset(x: width * start)
+                }
+                .opacity(duration > 0 ? 1 : 0)
                 Circle()
                     .fill(thumbColor)
                     .frame(width: thumb, height: thumb)
@@ -865,94 +976,5 @@ private struct PlayerScrubber: View {
             @unknown default: break
             }
         }
-    }
-}
-
-// MARK: - Episodes drawer
-
-/// Bottom drawer with the episode list — M3 sheet, connected rows, current episode highlighted.
-private struct PlayerEpisodesDrawer: View {
-    @ObservedObject var controller: PlayerController
-    let onClose: () -> Void
-
-    private let palette = PlayerPalette()
-
-    var body: some View {
-        VStack(spacing: 0) {
-            AnixSheetGrip()
-
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Серии")
-                        .font(.system(size: 22))
-                        .foregroundStyle(palette.text)
-                    Text(controller.context.voiceover.name)
-                        .font(.system(size: 12))
-                        .foregroundStyle(palette.textSecondary)
-                        .lineLimit(1)
-                }
-                Spacer()
-                AnixIconButton("xmark", accessibilityLabel: "Закрыть", action: onClose)
-            }
-            .padding(.leading, 24)
-            .padding(.trailing, 8)
-            .frame(height: 56)
-
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(spacing: 2) {
-                        let episodes = controller.episodes
-                        ForEach(Array(episodes.enumerated()), id: \.element.id) { index, episode in
-                            row(episode, index: index, count: episodes.count)
-                                .id(index)
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 24)
-                }
-                .onAppear {
-                    proxy.scrollTo(controller.currentEpisodeIndex, anchor: .center)
-                }
-            }
-        }
-        .background(palette.surface.ignoresSafeArea())
-    }
-
-    private func row(_ episode: Episode, index: Int, count: Int) -> some View {
-        let isCurrent = index == controller.currentEpisodeIndex
-        return Button {
-            Haptics.tap()
-            onClose()
-            Task { await controller.loadEpisode(at: index, resumeAt: 0) }
-        } label: {
-            HStack(spacing: 16) {
-                Text("\(episode.position)")
-                    .font(.system(size: 16, weight: .medium).monospacedDigit())
-                    .foregroundStyle(isCurrent ? palette.accentOnSurface : palette.textSecondary)
-                    .frame(minWidth: 28, alignment: .leading)
-                Text(episode.displayName)
-                    .font(.system(size: 16))
-                    .foregroundStyle(isCurrent ? palette.accentOnSurface : palette.text)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if isCurrent {
-                    Text("Сейчас")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(palette.accentOnSurface)
-                } else if episode.isWatched {
-                    Text("Просмотрено")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(palette.successText)
-                }
-            }
-            .padding(.horizontal, 16)
-            .frame(minHeight: 52)
-            .contentShape(Rectangle())
-            .background(
-                isCurrent ? palette.accentSurface : palette.surfaceRaised,
-                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-            )
-        }
-        .buttonStyle(.plain)
     }
 }
