@@ -208,6 +208,9 @@ struct CommentRulesSheet: View {
     @State private var isLoading = true
     @State private var didFail = false
 
+    /// The site's `in-app` pages come without margins, on the same colour as our surface.
+    private var isInAppPage: Bool { url.path.contains("/in-app/") }
+
     var body: some View {
         ZStack {
             AnixColors.background.ignoresSafeArea()
@@ -245,7 +248,7 @@ struct CommentRulesSheet: View {
                     if didFail {
                         EmptyStateView(
                             systemImage: "wifi.exclamationmark",
-                            title: "Не удалось загрузить правила",
+                            title: "Не удалось загрузить страницу",
                             message: "Проверьте подключение к интернету или откройте страницу в браузере.",
                             actionTitle: "Открыть в браузере",
                             action: {
@@ -254,6 +257,9 @@ struct CommentRulesSheet: View {
                         )
                     } else {
                         RulesWebView(url: url, isLoading: $isLoading, didFail: $didFail)
+                            .padding(.horizontal, isInAppPage ? AnixLayout.horizontalPadding : 0)
+                            .padding(.top, isInAppPage ? 14 : 0)
+                            .background(isInAppPage ? AnixColors.surface : AnixColors.background)
                             .ignoresSafeArea(edges: .bottom)
                     }
 
@@ -283,8 +289,8 @@ private struct RulesWebView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         webView.isOpaque = false
-        webView.backgroundColor = UIColor(red: 0.082, green: 0.082, blue: 0.082, alpha: 1)
-        webView.scrollView.backgroundColor = UIColor(red: 0.082, green: 0.082, blue: 0.082, alpha: 1)
+        webView.backgroundColor = .clear
+        webView.scrollView.backgroundColor = .clear
         webView.customUserAgent = AnixClient.defaultUserAgent
         webView.load(URLRequest(url: url))
         return webView

@@ -43,56 +43,61 @@ private struct ReleaseDetailScreen: View {
     @State private var showCollectionsSheet = false
     @State private var showVideosSheet = false
     @State private var selectedScreenshot: ScreenshotSelection?
+    @State private var isNoteHighlighted = false
+    @State private var noteHighlightTask: Task<Void, Never>?
 
     var body: some View {
         ZStack(alignment: .top) {
             AnixColors.background.ignoresSafeArea()
 
             if let release = viewModel.release {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        heroSection(release)
+                ScrollViewReader { scroller in
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            heroSection(release) { showNote(with: scroller) }
 
-                        VStack(alignment: .leading, spacing: 24) {
-                            if let note = effectiveNote(release) {
-                                noticeBanner(note, release: release)
+                            VStack(alignment: .leading, spacing: 24) {
+                                if let note = effectiveNote(release) {
+                                    noticeBanner(note, release: release)
+                                        .id(Self.noteAnchor)
+                                }
+
+                                descriptionAndGenresSection(release)
+
+                                if !release.screenshotImages.isEmpty {
+                                    screenshotsSection(release)
+                                }
+
+                                if hasVideos(release) {
+                                    videosSection(release)
+                                }
+
+                                if !release.relatedReleases.isEmpty {
+                                    franchiseTimelineSection(release)
+                                }
+
+                                ratingsAndListsSection(release)
+
+                                detailsSection(release)
+
+                                collectionsCardSection(release)
+
+                                commentsPreviewSection(release)
+
+                                if !release.recommendedReleases.isEmpty {
+                                    recommendationsSection(release)
+                                }
                             }
-
-                            descriptionAndGenresSection(release)
-
-                            if !release.screenshotImages.isEmpty {
-                                screenshotsSection(release)
-                            }
-
-                            if hasVideos(release) {
-                                videosSection(release)
-                            }
-
-                            if !release.relatedReleases.isEmpty {
-                                franchiseTimelineSection(release)
-                            }
-
-                            ratingsAndListsSection(release)
-
-                            detailsSection(release)
-
-                            collectionsCardSection(release)
-
-                            commentsPreviewSection(release)
-
-                            if !release.recommendedReleases.isEmpty {
-                                recommendationsSection(release)
-                            }
+                            .padding(.top, 16)
+                            .padding(.bottom, 40)
+                            .anixReadableWidth()
                         }
-                        .padding(.top, 16)
-                        .padding(.bottom, 40)
-                        .anixReadableWidth()
                     }
-                }
-                .ignoresSafeArea(edges: .top)
-                .scrollIndicators(.hidden)
-                .refreshable {
-                    await viewModel.refresh()
+                    .ignoresSafeArea(edges: .top)
+                    .scrollIndicators(.hidden)
+                    .refreshable {
+                        await viewModel.refresh()
+                    }
                 }
             } else if let error = viewModel.errorMessage {
                 VStack(spacing: 0) {
@@ -228,7 +233,7 @@ private struct ReleaseDetailScreen: View {
 
     // MARK: - Hero
 
-    private func heroSection(_ release: Release) -> some View {
+    private func heroSection(_ release: Release, onShowNote: @escaping () -> Void) -> some View {
         ZStack(alignment: .top) {
             Color.clear
                 .frame(height: 390)
@@ -316,7 +321,7 @@ private struct ReleaseDetailScreen: View {
                     .padding(.top, 14)
                     .padding(.horizontal, AnixLayout.horizontalPadding)
 
-                watchControl(release)
+                watchControl(release, onShowNote: onShowNote)
                     .padding(.top, 16)
                     .padding(.horizontal, AnixLayout.horizontalPadding)
 
@@ -428,16 +433,13 @@ private struct ReleaseDetailScreen: View {
     // MARK: - Watch control
 
     @ViewBuilder
-    private func watchControl(_ release: Release) -> some View {
+    private func watchControl(_ release: Release, onShowNote: @escaping () -> Void) -> some View {
         if viewModel.isUpcoming {
             // Upcoming release: a dark «⏱ Скоро» pill instead of the watch button.
+            // The note is on the page already, so a tap only points at it; without a note there is nothing to do.
             Button {
                 Haptics.tap()
-                if let note = effectiveNote(release) {
-                    viewModel.actionError = HTMLText.plain(note)
-                } else {
-                    viewModel.actionError = "Релиз ещё не вышел"
-                }
+                onShowNote()
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "clock")
@@ -452,6 +454,7 @@ private struct ReleaseDetailScreen: View {
                 .overlay(Capsule().strokeBorder(AnixColors.border, lineWidth: 1))
             }
             .buttonStyle(.plain)
+            .allowsHitTesting(effectiveNote(release) != nil)
         } else {
             VStack(spacing: 0) {
                 Button {
@@ -660,6 +663,21 @@ private struct ReleaseDetailScreen: View {
         return nil
     }
 
+    private static let noteAnchor = "release-note"
+
+    private func showNote(with scroller: ScrollViewProxy) {
+        withAnimation(.easeInOut(duration: 0.3)) {
+            scroller.scrollTo(Self.noteAnchor)
+            isNoteHighlighted = true
+        }
+        noteHighlightTask?.cancel()
+        noteHighlightTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.4)) { isNoteHighlighted = false }
+        }
+    }
+
     private func noticeBanner(_ text: String, release: Release) -> some View {
         let bgColor = release.noteBackgroundColorDark.isEmpty
             ? Color(hex: "#1E1E20")
@@ -681,7 +699,13 @@ private struct ReleaseDetailScreen: View {
             .background(bgColor, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(AnixColors.border, lineWidth: 1)
+                    .fill(Color.white.opacity(isNoteHighlighted ? 0.08 : 0))
+                    .allowsHitTesting(false)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(isNoteHighlighted ? AnixColors.indicatorLabel : AnixColors.border, lineWidth: 1)
+                    .allowsHitTesting(false)
             )
             .padding(.horizontal, AnixLayout.horizontalPadding)
     }
