@@ -395,6 +395,7 @@ struct ProfileMarks: View {
                         .frame(width: 18, height: 18)
                     }
                 }
+                .id(badgeImage)
                 .accessibilityLabel(badgeName ?? "Значок")
             }
         }

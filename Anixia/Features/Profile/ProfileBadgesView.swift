@@ -491,13 +491,16 @@ struct ProfileBadgesSheet: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(AnixColors.textPrimary)
                         .lineLimit(1)
-                    ProfileMarks(
-                        isVerified: profile.isVerified,
-                        isSponsor: profile.isSponsor,
-                        badgeImage: selectedBadge.map { $0.imageUrl.isEmpty ? ($0.lottieUrl ?? "") : $0.imageUrl },
-                        badgeName: selectedBadge?.name
-                    )
-                    if selectedBadge == nil {
+                    if profile.isVerified || profile.isSponsor {
+                        ProfileMarks(isVerified: profile.isVerified, isSponsor: profile.isSponsor)
+                    }
+                    if let badge = selectedBadge {
+                        // The artwork of the tapped tile is already loaded, so it shows up at once.
+                        BadgeArtwork(badge: badge, iconSize: 13)
+                            .frame(width: 18, height: 18)
+                            .id(badge.id)
+                            .accessibilityLabel(badge.name)
+                    } else {
                         BadgeSlotPlaceholder(size: 18)
                     }
                     Text("сегодня")

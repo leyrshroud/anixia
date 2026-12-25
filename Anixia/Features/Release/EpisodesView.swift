@@ -30,7 +30,6 @@ struct EpisodesView: View {
 
     @EnvironmentObject private var appState: AppState
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("anix.episodes.hideHint") private var hideHint = false
 
     @State private var step: EpisodesViewStep = .voiceovers
     @State private var filter: VoiceoverFilter = .all
@@ -181,69 +180,25 @@ struct EpisodesView: View {
     // MARK: - Step 1: «Выберите вариант»
 
     private var voiceoversStep: some View {
+        VStack(spacing: 0) {
+            Picker("Тип перевода", selection: $filter.animation(.easeInOut(duration: 0.2))) {
+                ForEach(VoiceoverFilter.allCases) { option in
+                    Text(option.title).tag(option)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, AnixLayout.horizontalPadding)
+            .padding(.top, 4)
+            .padding(.bottom, 8)
+
+            voiceoversList
+        }
+    }
+
+    private var voiceoversList: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    ForEach(VoiceoverFilter.allCases) { option in
-                        let isSelected = filter == option
-                        Button {
-                            Haptics.selection()
-                            withAnimation(.easeInOut(duration: 0.15)) {
-                                filter = option
-                            }
-                        } label: {
-                            HStack(spacing: 6) {
-                                if isSelected {
-                                    Image(systemName: "checkmark")
-                                        .font(.system(size: 12, weight: .bold))
-                                }
-                                Text(option.title)
-                                    .font(.system(size: 14, weight: .medium))
-                            }
-                            .foregroundStyle(isSelected ? AnixColors.indicatorLabel : AnixColors.textBody)
-                            .padding(.horizontal, 14)
-                            .frame(height: 36)
-                            .background(
-                                isSelected ? AnixColors.indicator : Color.clear,
-                                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(isSelected ? Color.clear : AnixColors.chipBorder, lineWidth: 1)
-                            )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, AnixLayout.horizontalPadding)
-                .padding(.top, 4)
-
-                if !hideHint {
-                    HStack(alignment: .top, spacing: 10) {
-                        Text("Напротив каждого варианта озвучки указано общее количество доступных серий. Статистика просмотров обновляется ежедневно.")
-                            .font(.system(size: 13.5))
-                            .foregroundStyle(AnixColors.textSecondary)
-                            .lineSpacing(2)
-                        Button {
-                            withAnimation(.easeOut(duration: 0.2)) { hideHint = true }
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 18))
-                                .foregroundStyle(AnixColors.textTertiary)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Скрыть подсказку")
-                    }
-                    .padding(14)
-                    .background(Color.white.opacity(0.03), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(AnixColors.border, lineWidth: 1)
-                    )
-                    .padding(.horizontal, AnixLayout.horizontalPadding)
-                    .padding(.vertical, 4)
-                }
-
                 if viewModel.isLoadingVoiceovers && viewModel.voiceovers.isEmpty {
                     VStack(spacing: 12) {
                         ForEach(0..<8, id: \.self) { _ in
@@ -384,60 +339,57 @@ struct EpisodesView: View {
 
     private var sourcesStep: some View {
         ScrollView {
-            LazyVStack(spacing: 8) {
+            SettingsGroup {
                 ForEach(viewModel.sources) { source in
-                    Button {
-                        Haptics.tap()
-                        Task {
-                            await viewModel.selectSource(source)
-                            withAnimation(.easeInOut(duration: 0.18)) {
-                                step = .episodes
-                            }
-                        }
-                    } label: {
-                        HStack(spacing: 14) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(AnixColors.surface)
-                                Image(systemName: "play.rectangle.fill")
-                                    .font(.system(size: 18))
-                                    .foregroundStyle(AnixColors.indicatorLabel)
-                            }
-                            .frame(width: 46, height: 46)
-
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(source.name)
-                                    .font(.system(size: 16, weight: .semibold))
-                                    .foregroundStyle(AnixColors.textPrimary)
-                                HStack(spacing: 8) {
-                                    Text("\(source.episodesCount) \(AnixFormat.plural(source.episodesCount, "эпизод", "эпизода", "эпизодов"))")
-                                        .font(.system(size: 13))
-                                        .foregroundStyle(AnixColors.textSecondary)
-                                    if let q = qualityBadgeLabel(source.quality) {
-                                        Text(q)
-                                            .font(.system(size: 10, weight: .semibold))
-                                            .foregroundStyle(Color(hex: "#A5B1DA"))
-                                            .padding(.horizontal, 6)
-                                            .frame(height: 17)
-                                            .background(Color(hex: "#292C39"), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-                                    }
-                                }
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(AnixColors.textTertiary)
-                        }
-                        .padding(12)
-                        .anixCard(radius: 16, fill: AnixColors.card)
+                    sourceRow(source)
+                    if source.id != viewModel.sources.last?.id {
+                        SettingsDivider(inset: 16)
                     }
-                    .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, AnixLayout.horizontalPadding)
-            .padding(.top, 10)
+            .padding(.top, 8)
             .padding(.bottom, 32)
         }
+    }
+
+    private func sourceRow(_ source: EpisodeSource) -> some View {
+        Button {
+            Haptics.tap()
+            Task {
+                await viewModel.selectSource(source)
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    step = .episodes
+                }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Text(source.name)
+                    .font(.system(size: 17))
+                    .foregroundStyle(AnixColors.textPrimary)
+                    .lineLimit(1)
+                if let quality = qualityBadgeLabel(source.quality) {
+                    Text(quality)
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(Color(hex: "#A5B1DA"))
+                        .padding(.horizontal, 6)
+                        .frame(height: 18)
+                        .background(Color(hex: "#292C39"), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                }
+                Spacer(minLength: 8)
+                Text("\(source.episodesCount) \(AnixFormat.plural(source.episodesCount, "эпизод", "эпизода", "эпизодов"))")
+                    .font(.system(size: 16))
+                    .foregroundStyle(AnixColors.textSecondary)
+                    .fixedSize()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(AnixColors.textTertiary)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: SettingsStyle.rowMinHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SettingsRowButtonStyle())
     }
 
     // MARK: - Step 3: episodes

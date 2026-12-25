@@ -133,6 +133,7 @@ struct ProfileEditView: View {
                                     Group {
                                         if let currentBadge {
                                             BadgeArtwork(badge: currentBadge, iconSize: 18)
+                                                .id(currentBadge.id)
                                         } else {
                                             BadgeSlotPlaceholder(size: 30)
                                         }
