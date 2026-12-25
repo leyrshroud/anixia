@@ -25,33 +25,51 @@ final class PlayerLayerView: UIView {
         layer as! AVPlayerLayer
     }
 
+    let enhancedView = EnhancedVideoView(frame: .zero)
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .black
+        addSubview(enhancedView)
     }
 
+    @available(*, unavailable)
     required init?(coder: NSCoder) {
-        super.init(coder: coder)
-        backgroundColor = .black
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        enhancedView.frame = bounds
+    }
+
+    var videoGravity: AVLayerVideoGravity {
+        get { playerLayer.videoGravity }
+        set {
+            playerLayer.videoGravity = newValue
+            enhancedView.videoGravity = newValue
+        }
     }
 }
 
 /// Hosts an `AVPlayerLayer` + `AVPictureInPictureController`.
 struct AVPlayerContainerView: UIViewRepresentable {
     let player: AVPlayer
+    let enhancer: VideoEnhancer
     var videoGravity: AVLayerVideoGravity = .resizeAspect
     let pipTrigger: PiPTrigger
     var onPiPPossibleChange: (Bool) -> Void = { _ in }
     var onPiPActiveChange: (Bool) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onPossible: onPiPPossibleChange, onActive: onPiPActiveChange)
+        Coordinator(enhancer: enhancer, onPossible: onPiPPossibleChange, onActive: onPiPActiveChange)
     }
 
     func makeUIView(context: Context) -> PlayerLayerView {
         let view = PlayerLayerView()
         view.playerLayer.player = player
-        view.playerLayer.videoGravity = videoGravity
+        view.videoGravity = videoGravity
+        enhancer.attach(view: view.enhancedView)
 
         if AVPictureInPictureController.isPictureInPictureSupported(),
            let pip = AVPictureInPictureController(playerLayer: view.playerLayer) {
@@ -76,10 +94,10 @@ struct AVPlayerContainerView: UIViewRepresentable {
         if uiView.playerLayer.player !== player {
             uiView.playerLayer.player = player
         }
-        if uiView.playerLayer.videoGravity != videoGravity {
+        if uiView.videoGravity != videoGravity {
             CATransaction.begin()
             CATransaction.setAnimationDuration(0.25)
-            uiView.playerLayer.videoGravity = videoGravity
+            uiView.videoGravity = videoGravity
             CATransaction.commit()
         }
         context.coordinator.onPossible = onPiPPossibleChange
@@ -88,17 +106,24 @@ struct AVPlayerContainerView: UIViewRepresentable {
 
     static func dismantleUIView(_ uiView: PlayerLayerView, coordinator: Coordinator) {
         coordinator.detach()
+        coordinator.enhancer.detachView()
         uiView.playerLayer.player = nil
     }
 
     final class Coordinator: NSObject, AVPictureInPictureControllerDelegate {
+        let enhancer: VideoEnhancer
         var onPossible: (Bool) -> Void
         var onActive: (Bool) -> Void
 
         private var pipController: AVPictureInPictureController?
         private var possibleObservation: NSKeyValueObservation?
 
-        init(onPossible: @escaping (Bool) -> Void, onActive: @escaping (Bool) -> Void) {
+        init(
+            enhancer: VideoEnhancer,
+            onPossible: @escaping (Bool) -> Void,
+            onActive: @escaping (Bool) -> Void
+        ) {
+            self.enhancer = enhancer
             self.onPossible = onPossible
             self.onActive = onActive
         }

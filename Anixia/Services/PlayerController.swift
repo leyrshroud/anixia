@@ -3,28 +3,33 @@ import AVFoundation
 import Combine
 import AnixCore
 
-public enum SkipPromptKind: Equatable, Sendable {
-    case opening(target: TimeInterval)
-    case ending(target: TimeInterval)
-
-    public var title: String {
-        switch self {
+extension SkipSegment {
+    var buttonTitle: String {
+        if let title { return title }
+        switch kind {
         case .opening: return "Пропустить опенинг"
         case .ending: return "Пропустить эндинг"
+        case .other: return "Пропустить"
         }
     }
+}
 
-    public var targetTime: TimeInterval {
-        switch self {
-        case .opening(let target), .ending(let target): return target
-        }
-    }
+/// Whether «Улучшение» can be switched on for the current stream.
+enum EnhancementAvailability: Equatable {
+    case available
+    case unsupportedDevice
+    case qualityTooHigh
 }
 
 @MainActor
 public final class PlayerController: ObservableObject {
     public let player = AVPlayer()
     public let context: PlayerLaunchContext
+    let enhancer: VideoEnhancer
+
+    static let rates: [Float] = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]
+    /// Faster playback leaves the GPU too little time for each frame.
+    static let maximumEnhancedRate: Float = 1.5
 
     private weak var appState: AppState?
     private let resolver: VideoResolverRouter
@@ -44,19 +49,32 @@ public final class PlayerController: ObservableObject {
     @Published public private(set) var selectedStream: ResolvedStream?
     @Published public private(set) var resolverName: String = ""
     @Published public private(set) var skipMarks: SkipMarks?
-    @Published public private(set) var activeSkipPrompt: SkipPromptKind?
+    @Published private(set) var skipPrompt = SkipPromptTracker()
+    @Published private(set) var isEnhancementEnabled = false
+    /// `nil` while the original picture is on the screen.
+    @Published private(set) var enhancementActivity: VideoEnhancer.Activity?
+    /// Short message for the toast.
+    @Published var notice: String?
     @Published public private(set) var autoNextCountdown: Int?
+    @Published private(set) var isExternalPlaybackActive = false
+    /// Width to height ratio of the picture.
+    @Published private(set) var videoAspect: CGFloat = 16 / 9
     @Published public var isPiPPossible = false
-    @Published public var isPiPActive = false
+    @Published public var isPiPActive = false {
+        didSet { enhancer.isPiPActive = isPiPActive }
+    }
 
     private var timeObserverToken: Any?
     private var statusObserver: NSKeyValueObservation?
     private var rateObserver: NSKeyValueObservation?
+    private var externalPlaybackObserver: NSKeyValueObservation?
     private var bufferObserver: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
     private var lastSavedAt: Date = .distantPast
     private var markedWatchedForEpisodeIndices = Set<Int>()
-    private var autoSkippedOpeningForEpisodeIndices = Set<Int>()
+    /// Starts of the segments already skipped in this episode: a manual rewind must not trigger them again.
+    private var autoSkippedSegments = Set<TimeInterval>()
+    private var lastTickAt: TimeInterval = 0
     private var autoNextTask: Task<Void, Never>?
     private var pendingResumeSeconds: Double
     private var isCleanedUp = false
@@ -81,7 +99,19 @@ public final class PlayerController: ObservableObject {
         self.episodes = context.episodes
         self.currentEpisodeIndex = context.startIndex
         self.pendingResumeSeconds = context.resumeSeconds
-        self.playbackRate = Float(appState.settings.player.playbackSpeed)
+        self.enhancer = VideoEnhancer(player: player)
+
+        let settings = appState.settings.player
+        let isEnhanced = settings.videoEnhancement && VideoEnhancer.isSupported
+        self.isEnhancementEnabled = isEnhanced
+        self.playbackRate = min(Float(settings.playbackSpeed), isEnhanced ? Self.maximumEnhancedRate : .infinity)
+        enhancer.isEnabled = isEnhanced
+        enhancer.onActivityChange = { [weak self] activity in
+            self?.enhancementActivity = activity
+        }
+        enhancer.onFailure = { [weak self] failure in
+            self?.handleEnhancementFailure(failure)
+        }
 
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
@@ -105,7 +135,8 @@ public final class PlayerController: ObservableObject {
         pendingResumeSeconds = resumeAt
         isLoading = true
         errorMessage = nil
-        activeSkipPrompt = nil
+        skipPrompt.reset()
+        autoSkippedSegments = []
         availableStreams = []
         selectedStream = nil
         skipMarks = nil
@@ -118,7 +149,7 @@ public final class PlayerController: ObservableObject {
             let playback = try await resolver.resolve(rawURL: episode.url)
             guard !isCleanedUp else { return }
             resolverName = playback.resolverName
-            skipMarks = playback.skipMarks
+            skipMarks = episode.skipMarks ?? playback.skipMarks
             availableStreams = playback.streams
             let preferred = appState?.settings.player.preferredQuality ?? .q720
             guard let stream = playback.bestStream(preferredQuality: preferred) else {
@@ -148,7 +179,9 @@ public final class PlayerController: ObservableObject {
             : ["AVURLAssetHTTPHeaderFieldsKey": stream.headers]
         let asset = AVURLAsset(url: stream.url, options: options)
         let item = AVPlayerItem(asset: asset)
+        item.audioTimePitchAlgorithm = .timeDomain
         player.replaceCurrentItem(with: item)
+        enhancer.attach(item: item)
 
         statusObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             Task { @MainActor [weak self] in
@@ -217,10 +250,43 @@ public final class PlayerController: ObservableObject {
         appState?.updateSettings { $0.player.playbackSpeed = Double(rate) }
     }
 
+    func isRateAvailable(_ rate: Float) -> Bool {
+        !isEnhancementEnabled || rate <= Self.maximumEnhancedRate
+    }
+
     public func skipActiveSegment() {
-        guard let prompt = activeSkipPrompt else { return }
-        seek(to: prompt.targetTime)
-        activeSkipPrompt = nil
+        guard let segment = skipPrompt.segment else { return }
+        seek(to: segment.range.end)
+        skipPrompt.reset()
+    }
+
+    // MARK: - Enhancement
+
+    var enhancementAvailability: EnhancementAvailability {
+        guard VideoEnhancer.isSupported else { return .unsupportedDevice }
+        if let height = selectedStream?.quality.height, height > EnhancementPlan.maximumSourceHeight {
+            return .qualityTooHigh
+        }
+        return .available
+    }
+
+    func setEnhancement(_ isEnabled: Bool) {
+        guard isEnabled != isEnhancementEnabled, !isEnabled || VideoEnhancer.isSupported else { return }
+        isEnhancementEnabled = isEnabled
+        enhancer.isEnabled = isEnabled
+        if isEnabled, playbackRate > Self.maximumEnhancedRate {
+            setRate(Self.maximumEnhancedRate)
+        }
+        appState?.updateSettings { $0.player.videoEnhancement = isEnabled }
+    }
+
+    private func handleEnhancementFailure(_ failure: VideoEnhancer.Failure) {
+        setEnhancement(false)
+        switch failure {
+        case .tooSlow: notice = "Улучшение выключено: устройство не справляется"
+        case .renderingError: notice = "Улучшение выключено из-за ошибки"
+        case .noFrames: notice = "Улучшение выключено: это видео обработать не получается"
+        }
     }
 
     public func playNext() {
@@ -278,10 +344,13 @@ public final class PlayerController: ObservableObject {
         clearItemObservers()
         rateObserver?.invalidate()
         rateObserver = nil
+        externalPlaybackObserver?.invalidate()
+        externalPlaybackObserver = nil
         if let token = timeObserverToken {
             player.removeTimeObserver(token)
             timeObserverToken = nil
         }
+        enhancer.attach(item: nil)
         player.replaceCurrentItem(with: nil)
     }
 
@@ -300,6 +369,11 @@ public final class PlayerController: ObservableObject {
         rateObserver = player.observe(\.rate, options: [.new]) { [weak self] player, _ in
             Task { @MainActor [weak self] in
                 self?.isPlaying = player.rate > 0
+            }
+        }
+        externalPlaybackObserver = player.observe(\.isExternalPlaybackActive, options: [.new]) { [weak self] player, _ in
+            Task { @MainActor [weak self] in
+                self?.isExternalPlaybackActive = player.isExternalPlaybackActive
             }
         }
     }
@@ -324,28 +398,17 @@ public final class PlayerController: ObservableObject {
             if itemDur.isFinite && itemDur > 0 {
                 duration = itemDur
             }
+            let size = item.presentationSize
+            if size.width > 0, size.height > 0, abs(size.width / size.height - videoAspect) > 0.01 {
+                videoAspect = size.width / size.height
+            }
             if let range = item.loadedTimeRanges.last?.timeRangeValue {
                 let end = range.start.seconds + range.duration.seconds
                 if end.isFinite { bufferedTime = end }
             }
         }
 
-        if let marks = skipMarks {
-            if let op = marks.opening, op.contains(seconds) {
-                if (appState?.settings.player.autoSkipOpening ?? false),
-                   !autoSkippedOpeningForEpisodeIndices.contains(currentEpisodeIndex) {
-                    autoSkippedOpeningForEpisodeIndices.insert(currentEpisodeIndex)
-                    seek(to: op.end)
-                    activeSkipPrompt = nil
-                } else {
-                    activeSkipPrompt = .opening(target: op.end)
-                }
-            } else if let ed = marks.ending, ed.contains(seconds) {
-                activeSkipPrompt = .ending(target: ed.end)
-            } else {
-                activeSkipPrompt = nil
-            }
-        }
+        updateSkipPrompt(at: seconds)
 
         if duration > 30, seconds / duration >= 0.85,
            !markedWatchedForEpisodeIndices.contains(currentEpisodeIndex) {
@@ -353,6 +416,29 @@ public final class PlayerController: ObservableObject {
         }
 
         saveProgress(force: false)
+    }
+
+    private func updateSkipPrompt(at seconds: TimeInterval) {
+        let now = ProcessInfo.processInfo.systemUptime
+        let played = isPlaying ? min(now - lastTickAt, 1) : 0
+        lastTickAt = now
+
+        let segment = skipMarks?.segment(at: seconds, duration: duration)
+        if let segment, shouldAutoSkip(segment.kind), autoSkippedSegments.insert(segment.range.start).inserted {
+            seek(to: segment.range.end)
+            skipPrompt.reset()
+        } else if segment != nil || skipPrompt.segment != nil {
+            skipPrompt.update(segment: segment, played: played)
+        }
+    }
+
+    private func shouldAutoSkip(_ kind: SkipSegmentKind) -> Bool {
+        guard let settings = appState?.settings.player else { return false }
+        switch kind {
+        case .opening: return settings.autoSkipOpening
+        case .ending: return settings.autoSkipEnding
+        case .other: return false
+        }
     }
 
     private func markCurrentEpisodeWatched() {
