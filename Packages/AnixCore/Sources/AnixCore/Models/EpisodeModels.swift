@@ -95,6 +95,34 @@ public struct EpisodeSource: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// Skippable part of an episode as the server sends it, in seconds.
+public struct EpisodeSegment: Codable, Hashable, Sendable {
+    public let start: Int
+    public let end: Int
+    public let title: String?
+    public let isSkippable: Bool
+
+    public init(start: Int, end: Int, title: String? = nil, isSkippable: Bool = true) {
+        self.start = start
+        self.end = end
+        self.title = title
+        self.isSkippable = isSkippable
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case start, end, title
+        case isSkippable = "is_skippable"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        start = c.decodeLossyInt(forKey: .start)
+        end = c.decodeLossyInt(forKey: .end)
+        title = try? c.decodeIfPresent(String.self, forKey: .title)
+        isSkippable = (try? c.decode(Bool.self, forKey: .isSkippable)) ?? true
+    }
+}
+
 public struct Episode: Codable, Identifiable, Hashable, Sendable {
     public let id: String
     public let position: Int
@@ -108,6 +136,8 @@ public struct Episode: Codable, Identifiable, Hashable, Sendable {
     public let releaseId: Int
     public let sourceId: Int
     public let quality: Int
+    /// Keyed by kind: `opening`, `ending`, `skip`.
+    public let segments: [String: EpisodeSegment]
 
     public init(
         id: String? = nil,
@@ -121,7 +151,8 @@ public struct Episode: Codable, Identifiable, Hashable, Sendable {
         playbackPosition: Int = 0,
         releaseId: Int = 0,
         sourceId: Int = 0,
-        quality: Int = 0
+        quality: Int = 0,
+        segments: [String: EpisodeSegment] = [:]
     ) {
         self.position = position
         self.name = name
@@ -134,6 +165,7 @@ public struct Episode: Codable, Identifiable, Hashable, Sendable {
         self.releaseId = releaseId
         self.sourceId = sourceId
         self.quality = quality
+        self.segments = segments
         self.id = id ?? "\(releaseId)-\(sourceId)-\(position)"
     }
 
@@ -142,8 +174,21 @@ public struct Episode: Codable, Identifiable, Hashable, Sendable {
         return trimmed.isEmpty ? "Серия \(position)" : trimmed
     }
 
+    /// Marks sent by the server, `nil` when the episode has none.
+    public var skipMarks: SkipMarks? {
+        let marks = SkipMarks(segments: segments.filter(\.value.isSkippable).map { key, segment in
+            let title = segment.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return SkipSegment(
+                kind: SkipSegmentKind(key: key),
+                range: SkipRange(start: TimeInterval(segment.start), end: TimeInterval(segment.end)),
+                title: title.isEmpty ? nil : title
+            )
+        })
+        return marks.isEmpty ? nil : marks
+    }
+
     enum CodingKeys: String, CodingKey {
-        case id, position, name, url, iframe, quality
+        case id, position, name, url, iframe, quality, segments
         case isFiller = "is_filler"
         case isWatched = "is_watched"
         case addedDate = "added_date"
@@ -168,6 +213,7 @@ public struct Episode: Codable, Identifiable, Hashable, Sendable {
         self.releaseId = relId
         self.sourceId = srcId
         self.quality = c.decodeLossyInt(forKey: .quality)
+        self.segments = (try? c.decode([String: EpisodeSegment].self, forKey: .segments)) ?? [:]
 
         if let intId = try? c.decode(Int.self, forKey: .id) {
             self.id = String(intId)
