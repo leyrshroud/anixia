@@ -460,6 +460,7 @@ struct BookmarkExportSheet: View {
                     if index > 0 { SettingsDivider() }
                     SettingsButtonRow(
                         icon: type.systemImage,
+                        iconColor: type.tileIconColor,
                         title: type.title,
                         accessory: selected.contains(type) ? .checkmark : .none
                     ) {

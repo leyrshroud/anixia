@@ -430,7 +430,7 @@ public struct Release: Codable, Identifiable, Hashable, Sendable {
     public let isViewed: Bool
     public let isViewBlocked: Bool
     public let isPlayDisabled: Bool
-    public let profileListStatus: Int
+    public var profileListStatus: Int
     public let status: ReleaseStatusInfo?
     public let statusId: Int
     public let category: ReleaseCategoryInfo?
@@ -765,10 +765,6 @@ public struct Release: Codable, Identifiable, Hashable, Sendable {
         try c.encodeIfPresent(restrictionNote, forKey: .restrictionNote)
         try c.encode(videoBanners, forKey: .videoBanners)
         try c.encode(comments, forKey: .comments)
-    }
-
-    public static func == (lhs: Release, rhs: Release) -> Bool {
-        lhs.id == rhs.id
     }
 
     public func hash(into hasher: inout Hasher) {

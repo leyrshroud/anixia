@@ -584,24 +584,12 @@ struct ProfileView: View {
             }
 
             if !profile.roles.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(profile.roles) { role in
-                            HStack(spacing: 6) {
-                                Circle()
-                                    .fill(role.color.isEmpty ? AnixColors.textSecondary : Color(hex: role.color))
-                                    .frame(width: 8, height: 8)
-                                Text(role.name)
-                                    .font(.system(size: 13, weight: .medium))
-                                    .foregroundStyle(AnixColors.textPrimary)
-                                    .lineLimit(1)
-                            }
-                            .padding(.horizontal, 11)
-                            .frame(height: 28)
-                            .background(AnixColors.surface, in: Capsule())
-                        }
+                // Centred while the roles fit, scrollable when they do not.
+                ViewThatFits(in: .horizontal) {
+                    rolesRow(profile.roles)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        rolesRow(profile.roles)
                     }
-                    .padding(.horizontal, 16)
                 }
                 .padding(.top, 6)
             }
@@ -648,6 +636,26 @@ struct ProfileView: View {
                 .padding(.top, 6)
             }
         }
+    }
+
+    private func rolesRow(_ roles: [ProfileRole]) -> some View {
+        HStack(spacing: 8) {
+            ForEach(roles) { role in
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(role.color.isEmpty ? AnixColors.textSecondary : Color(hex: role.color))
+                        .frame(width: 8, height: 8)
+                    Text(role.name)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(AnixColors.textPrimary)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 11)
+                .frame(height: 28)
+                .background(AnixColors.surface, in: Capsule())
+            }
+        }
+        .padding(.horizontal, 16)
     }
 
     @ViewBuilder

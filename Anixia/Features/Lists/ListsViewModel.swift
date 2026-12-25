@@ -82,6 +82,7 @@ final class ListsViewModel: ObservableObject {
 
     private var paginators: [BookmarkTab: Paginator<Release>] = [:]
     private var loadedMyCollectionsProfileId: Int?
+    private var historyRevision = 0
 
     func paginator(for tab: BookmarkTab) -> Paginator<Release> {
         if let existing = paginators[tab] { return existing }
@@ -155,6 +156,7 @@ final class ListsViewModel: ObservableObject {
             default:
                 guard let status = tab.bookmarkType else { return "" }
                 try await client.removeFromBookmarkList(releaseId: release.id, status: status)
+                syncStatus(of: release, to: nil, changedIn: tab)
                 return "Удалено из списка «\(status.title)»"
             }
         } catch {
@@ -163,9 +165,15 @@ final class ListsViewModel: ObservableObject {
         }
     }
 
-    /// Moves the release to another status list (a release lives in one list at a time,
-    /// so adding it to the new one is enough, as on the release page).
+    /// Puts the release into a status list (it lives in one list at a time, so adding it
+    /// to the new one is enough, as on the release page). It leaves the tab's list only
+    /// when that is a status list too: history and favorites keep it.
     func move(_ release: Release, from tab: BookmarkTab, to status: BookmarkType, client: AnixClient) async throws -> String {
+        guard tab.bookmarkType != nil else {
+            try await client.addToBookmarkList(releaseId: release.id, status: status)
+            syncStatus(of: release, to: status, changedIn: tab)
+            return release.bookmarkType == nil ? "Добавлено в «\(status.title)»" : "Перенесено в «\(status.title)»"
+        }
         let list = paginator(for: tab)
         let index = list.items.firstIndex(where: { $0.id == release.id }) ?? 0
         list.remove(id: release.id)
@@ -175,12 +183,32 @@ final class ListsViewModel: ObservableObject {
             list.restore(release, at: index)
             throw error
         }
-        // The target list reloads with the release the next time it is opened.
-        if let target = BookmarkTab.allCases.first(where: { $0.bookmarkType == status }),
-           let targetList = paginators[target] {
-            targetList.reset()
-        }
+        syncStatus(of: release, to: status, changedIn: tab)
         return "Перенесено в «\(status.title)»"
+    }
+
+    /// Brings the other tabs in line: the status lists involved reload the next time they
+    /// are opened, history and favorites only repaint the bubble on the card.
+    private func syncStatus(of release: Release, to status: BookmarkType?, changedIn source: BookmarkTab) {
+        for (tab, list) in paginators {
+            let loaded = list.items.first { $0.id == release.id }
+            if let type = tab.bookmarkType {
+                guard tab != source else { continue }
+                if type == status || type == release.bookmarkType || loaded != nil { list.reset() }
+            } else if var item = loaded {
+                item.profileListStatus = status?.rawValue ?? 0
+                list.replace(item)
+            }
+        }
+    }
+
+    /// Reloads an already opened history after something was watched. The old cards stay
+    /// on screen until the new ones arrive.
+    func syncHistory(revision: Int, client: AnixClient) async {
+        guard revision != historyRevision else { return }
+        historyRevision = revision
+        guard let list = paginators[.history], list.hasLoaded || list.isLoading else { return }
+        await list.refresh(client: client)
     }
 
     /// Drops every cached list (sign-in / sign-out).

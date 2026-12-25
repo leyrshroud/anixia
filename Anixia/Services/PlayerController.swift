@@ -71,7 +71,8 @@ public final class PlayerController: ObservableObject {
     private var bufferObserver: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
     private var lastSavedAt: Date = .distantPast
-    private var markedWatchedForEpisodeIndices = Set<Int>()
+    private var isViewingRecorded = false
+    private var viewingAttempts = 0
     /// Starts of the segments already skipped in this episode: a manual rewind must not trigger them again.
     private var autoSkippedSegments = Set<TimeInterval>()
     private var lastTickAt: TimeInterval = 0
@@ -137,6 +138,8 @@ public final class PlayerController: ObservableObject {
         errorMessage = nil
         skipPrompt.reset()
         autoSkippedSegments = []
+        isViewingRecorded = false
+        viewingAttempts = 0
         availableStreams = []
         selectedStream = nil
         skipMarks = nil
@@ -333,6 +336,31 @@ public final class PlayerController: ObservableObject {
             updatedAt: now.timeIntervalSince1970
         )
         appState.saveWatchProgress(entry)
+        recordViewing()
+    }
+
+    /// Marks the episode as watched and adds it to the account's history once its progress is
+    /// first saved: a few seconds in, so an accidental opening leaves no trace. A failed
+    /// request is retried with the next save.
+    private func recordViewing() {
+        guard !isViewingRecorded, viewingAttempts < 3 else { return }
+        isViewingRecorded = true
+        viewingAttempts += 1
+        let index = currentEpisodeIndex
+        let releaseId = context.release.id
+        let sourceId = context.source.id
+        let position = currentEpisode.position
+        episodes[index].isWatched = true
+        appState?.episodeWatched.send(WatchedEpisode(releaseId: releaseId, sourceId: sourceId, position: position))
+
+        guard let appState, appState.isAuthenticated else { return }
+        Task { [weak self, weak appState, client] in
+            let isMarked = (try? await client.markEpisodeWatched(releaseId: releaseId, sourceId: sourceId, position: position)) != nil
+            let isInHistory = (try? await client.addHistory(releaseId: releaseId, sourceId: sourceId, position: position)) != nil
+            if isInHistory { appState?.historyRevision += 1 }
+            guard !(isMarked && isInHistory), let self, self.currentEpisodeIndex == index else { return }
+            self.isViewingRecorded = false
+        }
     }
 
     public func cleanup() {
@@ -410,11 +438,6 @@ public final class PlayerController: ObservableObject {
 
         updateSkipPrompt(at: seconds)
 
-        if duration > 30, seconds / duration >= 0.85,
-           !markedWatchedForEpisodeIndices.contains(currentEpisodeIndex) {
-            markCurrentEpisodeWatched()
-        }
-
         saveProgress(force: false)
     }
 
@@ -441,21 +464,9 @@ public final class PlayerController: ObservableObject {
         }
     }
 
-    private func markCurrentEpisodeWatched() {
-        markedWatchedForEpisodeIndices.insert(currentEpisodeIndex)
-        episodes[currentEpisodeIndex].isWatched = true
-        guard let appState, appState.isAuthenticated else { return }
-        let releaseId = context.release.id
-        let sourceId = context.source.id
-        let position = currentEpisode.position
-        Task { [client] in
-            try? await client.markEpisodeWatched(releaseId: releaseId, sourceId: sourceId, position: position)
-            try? await client.addHistory(releaseId: releaseId, sourceId: sourceId, position: position)
-        }
-    }
-
     private func handlePlaybackEnded() {
-        markCurrentEpisodeWatched()
+        viewingAttempts = 0
+        recordViewing()
         guard hasNextEpisode, (appState?.settings.player.autoPlayNext ?? true) else { return }
         cancelAutoNext()
         autoNextTask = Task { [weak self] in

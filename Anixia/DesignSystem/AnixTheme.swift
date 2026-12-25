@@ -190,6 +190,51 @@ extension BookmarkType {
     }
 }
 
+// MARK: - List icons
+
+extension NotificationListStatus {
+    private var bookmarkType: BookmarkType? { BookmarkType(rawValue: rawValue) }
+
+    /// Same symbols and colors as on the release page.
+    var systemImage: String { bookmarkType?.systemImage ?? "bookmark.fill" }
+    var iconColor: Color { bookmarkType?.tileIconColor ?? AnixColors.favoriteGold }
+}
+
+/// Colored icon for system menus, which repaint ordinary symbols with the app tint.
+@MainActor
+enum MenuIcon {
+    private static var cache: [String: UIImage] = [:]
+
+    static func list(_ type: BookmarkType) -> Image {
+        image(type.systemImage, color: UIColor(type.tileIconColor))
+    }
+
+    static func destructive(_ systemName: String) -> Image {
+        image(systemName, color: .systemRed)
+    }
+
+    private static func image(_ systemName: String, color: UIColor) -> Image {
+        let key = "\(systemName)|\(color)"
+        let icon = cache[key] ?? draw(systemName, color: color)
+        cache[key] = icon
+        return Image(uiImage: icon).renderingMode(.original)
+    }
+
+    private static func draw(_ systemName: String, color: UIColor) -> UIImage {
+        let configuration = UIImage.SymbolConfiguration(pointSize: 18, weight: .regular)
+        guard let symbol = UIImage(systemName: systemName, withConfiguration: configuration)?
+            .withTintColor(color, renderingMode: .alwaysOriginal) else { return UIImage() }
+        let canvas = CGSize(width: 24, height: 24)
+        return UIGraphicsImageRenderer(size: canvas).image { _ in
+            symbol.draw(at: CGPoint(
+                x: (canvas.width - symbol.size.width) / 2,
+                y: (canvas.height - symbol.size.height) / 2
+            ))
+        }
+        .withRenderingMode(.alwaysOriginal)
+    }
+}
+
 // MARK: - Haptics
 
 enum Haptics {

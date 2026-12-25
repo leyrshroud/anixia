@@ -5,17 +5,21 @@ public struct PersistedState: Codable, Equatable, Sendable {
     public var watchProgress: [WatchProgress]
     public var selections: [String: EpisodeSelection]
     public var cachedProfile: Profile?
+    /// «Продолжить просмотр» stays hidden for everything watched up to this moment.
+    public var continueWatchingHiddenUntil: TimeInterval?
 
     public init(
         settings: AppSettings = AppSettings(),
         watchProgress: [WatchProgress] = [],
         selections: [String: EpisodeSelection] = [:],
-        cachedProfile: Profile? = nil
+        cachedProfile: Profile? = nil,
+        continueWatchingHiddenUntil: TimeInterval? = nil
     ) {
         self.settings = settings
         self.watchProgress = watchProgress
         self.selections = selections
         self.cachedProfile = cachedProfile
+        self.continueWatchingHiddenUntil = continueWatchingHiddenUntil
     }
 }
 
@@ -90,6 +94,42 @@ public final class LocalStore: @unchecked Sendable {
         }
         persistLocked()
         return state.watchProgress
+    }
+
+    /// Forgets where the release was left off. When it was the one «Продолжить просмотр» offers,
+    /// the card hides instead of falling back to an older title.
+    public func removeProgress(releaseId: Int) -> [WatchProgress] {
+        lock.lock()
+        defer { lock.unlock() }
+        guard state.watchProgress.contains(where: { $0.releaseId == releaseId }) else { return state.watchProgress }
+        if let latest = state.watchProgress.first, latest.releaseId == releaseId {
+            hideContinueWatchingLocked(until: latest.updatedAt)
+        }
+        state.watchProgress.removeAll { $0.releaseId == releaseId }
+        persistLocked()
+        return state.watchProgress
+    }
+
+    /// The episode «Продолжить просмотр» offers: the last one watched, unless it was hidden since.
+    public func continueWatchingProgress() -> WatchProgress? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let latest = state.watchProgress.first,
+              latest.updatedAt > (state.continueWatchingHiddenUntil ?? 0) else { return nil }
+        return latest
+    }
+
+    /// Hides the card until something is watched again, across launches too.
+    public func hideContinueWatching() {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let latest = state.watchProgress.first else { return }
+        hideContinueWatchingLocked(until: latest.updatedAt)
+        persistLocked()
+    }
+
+    private func hideContinueWatchingLocked(until moment: TimeInterval) {
+        state.continueWatchingHiddenUntil = max(state.continueWatchingHiddenUntil ?? 0, moment)
     }
 
     public func clearProgress() {

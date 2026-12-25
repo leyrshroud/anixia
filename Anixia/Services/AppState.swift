@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import SwiftUI
 import AnixCore
@@ -64,6 +65,12 @@ public struct PlayerLaunchContext: Identifiable, Sendable {
     }
 }
 
+struct WatchedEpisode {
+    let releaseId: Int
+    let sourceId: Int
+    let position: Int
+}
+
 @MainActor
 public final class AppState: ObservableObject {
     public let client: AnixClient
@@ -95,7 +102,12 @@ public final class AppState: ObservableObject {
     @Published public var showNotificationsSheet: Bool = false
     @Published public var showSettingsSheet: Bool = false
     @Published public var showProfileSheet: Bool = false
-    @Published public var hideContinueWatchingBanner: Bool = false
+    /// Fires when the player counts an episode as watched.
+    let episodeWatched = PassthroughSubject<WatchedEpisode, Never>()
+    /// Grows whenever an episode is added to the account's history.
+    @Published public var historyRevision = 0
+    /// The episode «Продолжить просмотр» offers, if any.
+    @Published public private(set) var continueWatching: WatchProgress?
 
     private var refreshProfileTask: Task<Profile?, Never>?
 
@@ -110,6 +122,7 @@ public final class AppState: ObservableObject {
         self.customMyTabFilter = loadedSettings.customMyTabFilter ?? HomeTabPreset.myTab.defaultFilter
         self.customMyTabTitle = (loadedSettings.customMyTabTitle ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         self.watchProgress = store.loadProgress()
+        self.continueWatching = store.continueWatchingProgress()
         self.currentProfile = store.cachedProfile()
         Self.applyStartTabs(loadedSettings.appearance)
         Self.configureURLCache()
@@ -388,7 +401,18 @@ public final class AppState: ObservableObject {
 
     public func saveWatchProgress(_ entry: WatchProgress) {
         watchProgress = store.upsertProgress(entry)
-        hideContinueWatchingBanner = false
+        continueWatching = store.continueWatchingProgress()
+    }
+
+    /// Forgets where the release was left off, e.g. when it is removed from the history.
+    public func removeWatchProgress(for releaseId: Int) {
+        watchProgress = store.removeProgress(releaseId: releaseId)
+        continueWatching = store.continueWatchingProgress()
+    }
+
+    public func hideContinueWatching() {
+        store.hideContinueWatching()
+        continueWatching = store.continueWatchingProgress()
     }
 
     public func progress(for releaseId: Int) -> WatchProgress? {
@@ -398,6 +422,7 @@ public final class AppState: ObservableObject {
     public func clearWatchProgress() {
         store.clearProgress()
         watchProgress = []
+        continueWatching = nil
     }
 
     /// «Продолжать с прошлого просмотра»: forget every remembered voiceover / source.
