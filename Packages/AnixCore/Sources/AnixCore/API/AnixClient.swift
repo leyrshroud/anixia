@@ -835,15 +835,17 @@ public actor AnixClient {
         )
     }
 
-    public func selectProfileTheme(themeId: Int) async throws {
+    /// Returns the look of the chosen theme: the profile itself may stay stale for a while.
+    public func selectProfileTheme(themeId: Int) async throws -> ProfileTheme? {
         struct Body: Encodable { let id: Int }
         let data = try encoder.encode(Body(id: themeId))
-        let _: APIResponse = try await sendRequest(
+        let response: SelectThemeResponse = try await sendRequest(
             path: "/profile/preference/themes/edit",
             method: "POST",
             requireAuth: true,
             jsonBody: data
         )
+        return response.theme
     }
 
     public func profileLoginHistory(

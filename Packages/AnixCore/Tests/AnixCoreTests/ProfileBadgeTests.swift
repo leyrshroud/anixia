@@ -134,4 +134,51 @@ final class ProfileBadgeTests: XCTestCase {
             "Этот значок нельзя закрепить"
         )
     }
+
+    func testChosenThemeComesFromTheReply() async throws {
+        let mock = MockHTTPTransport { req in
+            let json = req.url.path == "/auth/signIn"
+                ? #"{"code": 0, "profile": {"id": 1}, "profileToken": {"id": 1, "token": "t"}}"#
+                : ##"{"code": 0, "theme": {"id": 5, "name": "Комедия", "theme_enabled": true, "theme_gradient_start_color": "#33FFCC00", "theme_icon_alpha": 0.4, "theme_animation_enabled": true}}"##
+            return HTTPResponse(statusCode: 200, url: req.url, body: Data(json.utf8))
+        }
+        let client = AnixClient(transport: mock)
+        _ = try await client.signIn(login: "a", password: "b")
+        let reply = try await client.selectProfileTheme(themeId: 5)
+        let theme = try XCTUnwrap(reply)
+
+        let stale = try decoder.decode(Profile.self, from: Data(
+            ##"{"id": 1, "login": "a", "theme_enabled": true, "theme_gradient_start_color": "#33FF0000", "theme_icon_url": "https://s.example/old.png"}"##.utf8
+        ))
+        XCTAssertNotEqual(stale.theme, theme)
+        let updated = stale.updatingTheme(theme)
+        XCTAssertEqual(updated.theme, theme)
+        XCTAssertEqual(updated.themeGradientStartColor, "#33FFCC00")
+        XCTAssertEqual(updated.themeIconAlpha, 0.4)
+        XCTAssertNil(updated.themeIconUrl)
+        XCTAssertEqual(updated.login, "a")
+    }
+
+    /// SwiftUI redraws the profile only when the new value differs from the old one.
+    func testThemeAndBadgeChangesMakeProfilesDifferent() throws {
+        let profile = try decoder.decode(Profile.self, from: Data(
+            ##"{"id": 1, "login": "a", "theme_enabled": true, "theme_gradient_start_color": "#33FF0000"}"##.utf8
+        ))
+        let comedy = try decoder.decode(ProfileTheme.self, from: Data(
+            ##"{"theme_enabled": true, "theme_gradient_start_color": "#33FFCC00"}"##.utf8
+        ))
+        let badged = profile.updatingBadge(ProfileBadge(id: 5, name: "Глубже огня"))
+        XCTAssertNotEqual(profile, profile.updatingTheme(comedy))
+        XCTAssertNotEqual(profile, badged)
+        XCTAssertNotEqual(badged, badged.updatingBadge(nil))
+        XCTAssertEqual(profile, profile.updatingTheme(profile.theme))
+    }
+
+    func testThemeWithoutTheFlagIsEnabled() throws {
+        func theme(_ json: String) throws -> ProfileTheme {
+            try decoder.decode(ProfileTheme.self, from: Data(json.utf8))
+        }
+        XCTAssertTrue(try theme(##"{"id": 5, "theme_gradient_start_color": "#33FFCC00"}"##).enabled)
+        XCTAssertFalse(try theme(#"{"id": 5, "theme_enabled": false}"#).enabled)
+    }
 }

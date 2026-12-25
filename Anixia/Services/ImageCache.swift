@@ -93,6 +93,7 @@ public final class RemoteImageLoader: ObservableObject {
         let trimmed = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let url = URL(string: trimmed) else {
             cancel()
+            currentURL = nil
             image = nil
             return
         }

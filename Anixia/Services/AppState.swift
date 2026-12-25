@@ -242,7 +242,7 @@ public final class AppState: ObservableObject {
     }
 
     /// The profile with the badge the user just chose, while the server catches up.
-    public func reconcileBadge(_ profile: Profile) -> Profile {
+    private func reconcileBadge(_ profile: Profile) -> Profile {
         guard let change = recentBadgeChange, change.profileId == profile.id else { return profile }
         if profile.badge?.id == change.badge?.id || Date().timeIntervalSince(change.date) > 300 {
             recentBadgeChange = nil
@@ -251,8 +251,44 @@ public final class AppState: ObservableObject {
         return profile.updatingBadge(change.badge)
     }
 
+    // MARK: - Theme change
+
+    /// Kept until the server sends the profile with the new look.
+    private var recentThemeChange: ProfileThemeChange?
+
+    /// The new look is unknown until the server profile catches up.
+    public var isWaitingForTheme: Bool {
+        recentThemeChange.map { $0.theme == nil } ?? false
+    }
+
+    /// Remembers the choice and returns the profile with the new look, if it is already known.
+    public func rememberThemeChange(themeId: Int, reply: ProfileTheme?, shown profile: Profile) -> Profile {
+        let change = ProfileThemeChange(chosenId: themeId, reply: reply, shown: profile, after: recentThemeChange)
+        recentThemeChange = change
+        if let current = currentProfile, current.id == profile.id {
+            let updated = change.applied(to: current)
+            currentProfile = updated
+            store.saveCachedProfile(updated)
+        }
+        return change.applied(to: profile)
+    }
+
+    private func reconcileTheme(_ profile: Profile) -> Profile {
+        guard let change = recentThemeChange, change.profileId == profile.id else { return profile }
+        guard change.isPending(for: profile) else {
+            recentThemeChange = nil
+            return profile
+        }
+        return change.applied(to: profile)
+    }
+
+    /// The profile with the badge and the theme the user just chose, while the server catches up.
+    public func reconcileRecentChanges(_ profile: Profile) -> Profile {
+        reconcileTheme(reconcileBadge(profile))
+    }
+
     private func applyVerifiedOwnProfile(_ profile: Profile, token: String?) {
-        let profile = reconcileBadge(profile)
+        let profile = reconcileRecentChanges(profile)
         currentProfile = profile
         store.saveCachedProfile(profile)
         if let token, !token.isEmpty, keychain.load()?.id != profile.id {
