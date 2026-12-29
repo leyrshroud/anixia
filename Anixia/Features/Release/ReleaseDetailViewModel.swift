@@ -39,6 +39,7 @@ final class ReleaseDetailViewModel: ObservableObject {
     @Published private(set) var commentsTotalCount = 0
     @Published private(set) var favoriteCount = 0
     @Published private(set) var videoBlocks: [ReleaseVideoBlock] = []
+    @Published private(set) var platforms: [StreamingPlatform] = []
 
     private weak var appState: AppState?
     private var episodesGeneration = 0
@@ -99,12 +100,13 @@ final class ReleaseDetailViewModel: ObservableObject {
     var isUpcoming: Bool {
         guard let release else { return false }
         if release.isAnnouncedRelease { return true }
+        if release.watchAccess.isRestricted { return false }
         return release.episodesReleased == 0 && !isLoadingVoiceovers && voiceovers.isEmpty
     }
 
     var canPlay: Bool {
         guard let release else { return false }
-        return !release.isPlayDisabled && !episodes.isEmpty && selectedVoiceover != nil && selectedSource != nil
+        return !release.watchAccess.isRestricted && !episodes.isEmpty && selectedVoiceover != nil && selectedSource != nil
     }
 
     var playButtonTitle: String {
@@ -141,7 +143,8 @@ final class ReleaseDetailViewModel: ObservableObject {
             async let voiceoversTask: Void = loadVoiceovers()
             async let commentsTask: Void = loadPreviewComments()
             async let videosTask: Void = loadVideos()
-            _ = await (voiceoversTask, commentsTask, videosTask)
+            async let platformsTask: Void = loadPlatforms()
+            _ = await (voiceoversTask, commentsTask, videosTask, platformsTask)
         } catch {
             show(error)
             isLoading = false
@@ -212,6 +215,14 @@ final class ReleaseDetailViewModel: ObservableObject {
         }
         await loadPreviewComments()
         await loadVideos()
+        await loadPlatforms()
+    }
+
+    private func loadPlatforms() async {
+        guard let client, release?.isAnnouncedRelease == false else { return }
+        if let list = try? await client.streamingPlatforms(releaseId: releaseId) {
+            platforms = list
+        }
     }
 
     func loadVideos() async {
@@ -324,7 +335,7 @@ final class ReleaseDetailViewModel: ObservableObject {
     }
 
     func loadVoiceovers() async {
-        guard let client else { return }
+        guard let client, release?.watchAccess.isRestricted != true else { return }
         isLoadingVoiceovers = true
         episodesError = nil
         do {

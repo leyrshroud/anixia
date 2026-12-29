@@ -64,9 +64,17 @@ struct RootTabView: View {
             if isDockVisible {
                 VStack(spacing: 10) {
                     if let progress = appState.continueWatchingCardProgress {
-                        ContinueWatchingCard(progress: progress) {
-                            appState.deepLinkReleaseId = progress.releaseId
-                        }
+                        ContinueWatchingCard(
+                            progress: progress,
+                            onOpenRelease: { appState.deepLinkReleaseId = progress.releaseId },
+                            onRestricted: { release in
+                                if release.watchAccess == .officialOnly {
+                                    push(.platforms(StreamingPlatformsRoute(release: release)))
+                                } else {
+                                    push(.release(release.id))
+                                }
+                            }
+                        )
                         .padding(.horizontal, 14)
                         .frame(maxWidth: AnixLayout.floatingMaxWidth)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -185,14 +193,17 @@ struct RootTabView: View {
 
     private func consumeDeepLink(_ id: Int?) {
         guard let id else { return }
-        let route = AppRoute.release(id)
+        push(.release(id))
+        appState.deepLinkReleaseId = nil
+    }
+
+    private func push(_ route: AppRoute) {
         switch appState.selectedTab {
         case .home: homePath.append(route)
         case .discover: discoverPath.append(route)
         case .bookmarks: bookmarksPath.append(route)
         case .feed: feedPath.append(route)
         }
-        appState.deepLinkReleaseId = nil
     }
 
     /// A tap in Notification Center: the release opens over everything else, the rest leads to the bell.

@@ -430,6 +430,8 @@ public struct Release: Codable, Identifiable, Hashable, Sendable {
     public let isViewed: Bool
     public let isViewBlocked: Bool
     public let isPlayDisabled: Bool
+    /// Licensed in this region: only the official platforms may be offered.
+    public let isOfficialOnly: Bool
     /// Removed from the catalogue: the page cannot be opened any more.
     public let isDeleted: Bool
     public var profileListStatus: Int
@@ -494,6 +496,7 @@ public struct Release: Codable, Identifiable, Hashable, Sendable {
         isViewed: Bool = false,
         isViewBlocked: Bool = false,
         isPlayDisabled: Bool = false,
+        isOfficialOnly: Bool = false,
         isDeleted: Bool = false,
         profileListStatus: Int = 0,
         status: ReleaseStatusInfo? = nil,
@@ -556,6 +559,7 @@ public struct Release: Codable, Identifiable, Hashable, Sendable {
         self.isViewed = isViewed
         self.isViewBlocked = isViewBlocked
         self.isPlayDisabled = isPlayDisabled
+        self.isOfficialOnly = isOfficialOnly
         self.isDeleted = isDeleted
         self.profileListStatus = profileListStatus
         self.status = status
@@ -610,6 +614,7 @@ public struct Release: Codable, Identifiable, Hashable, Sendable {
         case isViewed = "is_viewed"
         case isViewBlocked = "is_view_blocked"
         case isPlayDisabled = "is_play_disabled"
+        case isOfficialOnly = "is_tpp_disabled"
         case isDeleted = "is_deleted"
         case profileListStatus = "profile_list_status"
         case status
@@ -677,6 +682,7 @@ public struct Release: Codable, Identifiable, Hashable, Sendable {
         self.isViewed = c.decodeLossyBool(forKey: .isViewed)
         self.isViewBlocked = c.decodeLossyBool(forKey: .isViewBlocked)
         self.isPlayDisabled = c.decodeLossyBool(forKey: .isPlayDisabled)
+        self.isOfficialOnly = c.decodeLossyBool(forKey: .isOfficialOnly)
         self.isDeleted = c.decodeLossyBool(forKey: .isDeleted)
         self.profileListStatus = c.decodeLossyInt(forKey: .profileListStatus)
         self.status = try? c.decodeIfPresent(ReleaseStatusInfo.self, forKey: .status)
@@ -744,6 +750,7 @@ public struct Release: Codable, Identifiable, Hashable, Sendable {
         try c.encode(isViewed, forKey: .isViewed)
         try c.encode(isViewBlocked, forKey: .isViewBlocked)
         try c.encode(isPlayDisabled, forKey: .isPlayDisabled)
+        try c.encode(isOfficialOnly, forKey: .isOfficialOnly)
         try c.encode(isDeleted, forKey: .isDeleted)
         try c.encode(profileListStatus, forKey: .profileListStatus)
         try c.encodeIfPresent(status, forKey: .status)

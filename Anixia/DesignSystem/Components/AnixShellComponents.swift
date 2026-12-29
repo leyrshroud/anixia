@@ -55,6 +55,7 @@ struct FilteredListRoute: Hashable {
 enum AppRoute: Hashable {
     case release(Int)
     case episodes(EpisodesRouteContext)
+    case platforms(StreamingPlatformsRoute)
     case comments(CommentsRouteContext)
     case replies(RepliesRouteContext)
     case collection(Int)
@@ -79,6 +80,9 @@ struct AnixRouteDestination: View {
                 .anixScreen()
         case .episodes(let context):
             EpisodesView(viewModel: context.viewModel, initialStep: context.initialStep)
+                .anixScreen()
+        case .platforms(let route):
+            StreamingPlatformsView(route: route)
                 .anixScreen()
         case .comments(let context):
             CommentsView(context: context)
@@ -529,6 +533,8 @@ struct ContinueWatchingCard: View {
 
     let progress: WatchProgress
     let onOpenRelease: () -> Void
+    /// The server no longer lets this title play here.
+    let onRestricted: (Release) -> Void
 
     @EnvironmentObject private var appState: AppState
     @State private var isResuming = false
@@ -646,6 +652,8 @@ struct ContinueWatchingCard: View {
         Task {
             do {
                 try await appState.resumeWatchProgress(progress)
+            } catch let restricted as WatchRestrictedError {
+                onRestricted(restricted.release)
             } catch {
                 Haptics.error()
             }

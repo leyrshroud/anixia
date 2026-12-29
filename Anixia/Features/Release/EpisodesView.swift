@@ -30,6 +30,7 @@ struct EpisodesView: View {
 
     @EnvironmentObject private var appState: AppState
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.anixNavigator) private var navigator
 
     @State private var step: EpisodesViewStep = .voiceovers
     @State private var filter: VoiceoverFilter = .all
@@ -107,7 +108,15 @@ struct EpisodesView: View {
                     Haptics.tap()
                     if let local = viewModel.localProgress {
                         Task {
-                            try? await appState.resumeWatchProgress(local)
+                            do {
+                                try await appState.resumeWatchProgress(local)
+                            } catch is WatchRestrictedError {
+                                // Restricted meanwhile: the title page shows what is left.
+                                dismiss()
+                                await viewModel.refresh()
+                            } catch {
+                                Haptics.error()
+                            }
                         }
                     } else {
                         withAnimation(.easeInOut(duration: 0.18)) {
@@ -199,6 +208,14 @@ struct EpisodesView: View {
     private var voiceoversList: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
+                if let release = viewModel.release, !viewModel.platforms.isEmpty {
+                    OfficialPlatformsRow(platforms: viewModel.platforms) {
+                        navigator.push(.platforms(StreamingPlatformsRoute(release: release, platforms: viewModel.platforms)))
+                    }
+                    .padding(.horizontal, AnixLayout.horizontalPadding)
+                    .padding(.top, 4)
+                }
+
                 if viewModel.isLoadingVoiceovers && viewModel.voiceovers.isEmpty {
                     VStack(spacing: 12) {
                         ForEach(0..<8, id: \.self) { _ in

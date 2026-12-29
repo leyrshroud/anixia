@@ -485,7 +485,9 @@ public final class AppState: ObservableObject {
             voiceoverId: entry.voiceoverId,
             sourceId: entry.sourceId
         )
-        let (release, episodes) = try await (releaseTask, episodesTask)
+        let release = try await releaseTask
+        guard !release.watchAccess.isRestricted else { throw WatchRestrictedError(release: release) }
+        let episodes = try await episodesTask
         guard !episodes.isEmpty else {
             throw AnixError.resolverError("Список серий недоступен")
         }

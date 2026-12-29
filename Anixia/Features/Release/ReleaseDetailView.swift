@@ -220,7 +220,7 @@ private struct ReleaseDetailScreen: View {
                     } label: {
                         Label("Комментарии", systemImage: "bubble.left")
                     }
-                    if !viewModel.isUpcoming {
+                    if !viewModel.isUpcoming, !release.watchAccess.isRestricted {
                         Button {
                             navigator.push(.episodes(EpisodesRouteContext(viewModel: viewModel, initialStep: .voiceovers)))
                         } label: {
@@ -448,26 +448,11 @@ private struct ReleaseDetailScreen: View {
     @ViewBuilder
     private func watchControl(_ release: Release, onShowNote: @escaping () -> Void) -> some View {
         if viewModel.isUpcoming {
-            // Upcoming release: a dark «⏱ Скоро» pill instead of the watch button.
-            // The note is on the page already, so a tap only points at it; without a note there is nothing to do.
-            Button {
-                Haptics.tap()
-                onShowNote()
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "clock")
-                        .font(.system(size: 16, weight: .medium))
-                    Text("Скоро")
-                        .font(.system(size: 16, weight: .semibold))
-                }
-                .foregroundStyle(AnixColors.textPrimary)
-                .frame(maxWidth: .infinity)
-                .frame(height: 48)
-                .background(AnixColors.surface, in: Capsule())
-                .overlay(Capsule().strokeBorder(AnixColors.border, lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .allowsHitTesting(effectiveNote(release) != nil)
+            statusPill("Скоро", systemImage: "clock", release: release, onShowNote: onShowNote)
+        } else if release.watchAccess == .blocked {
+            statusPill("Недоступно в вашей стране", systemImage: "lock.fill", release: release, onShowNote: onShowNote)
+        } else if release.watchAccess == .disabled {
+            statusPill("Недоступно", systemImage: "play.slash.fill", release: release, onShowNote: onShowNote)
         } else {
             VStack(spacing: 0) {
                 Button {
@@ -477,7 +462,7 @@ private struct ReleaseDetailScreen: View {
                     HStack(spacing: 8) {
                         Image(systemName: "play.fill")
                             .font(.system(size: 15, weight: .bold))
-                        Text(viewModel.hasStartedWatching ? "Продолжить" : "Смотреть")
+                        Text(viewModel.hasStartedWatching && !release.watchAccess.isRestricted ? "Продолжить" : "Смотреть")
                             .font(.system(size: 16, weight: .semibold))
                     }
                     .foregroundStyle(AnixColors.watchButtonFg)
@@ -485,13 +470,11 @@ private struct ReleaseDetailScreen: View {
                     .frame(height: 48)
                     .background(AnixColors.watchButtonBg, in: Capsule())
                     .contentShape(Capsule())
-                    .opacity(release.isPlayDisabled ? 0.5 : 1)
                 }
                 .buttonStyle(.plain)
-                .disabled(release.isPlayDisabled)
                 .zIndex(1)
 
-                if let caption = watchStripCaption(release) {
+                if !release.watchAccess.isRestricted, let caption = watchStripCaption(release) {
                     Button {
                         Haptics.tap()
                         handleStripTap(release)
@@ -527,13 +510,51 @@ private struct ReleaseDetailScreen: View {
         }
     }
 
+    /// Dark pill in place of the watch button. The reason is in the note on the page already,
+    /// so a tap only points at it; without a note there is nothing to do.
+    private func statusPill(
+        _ title: String,
+        systemImage: String,
+        release: Release,
+        onShowNote: @escaping () -> Void
+    ) -> some View {
+        Button {
+            Haptics.tap()
+            onShowNote()
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 16, weight: .medium))
+                Text(title)
+                    .font(.system(size: 16, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(AnixColors.textPrimary)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity)
+            .frame(height: 48)
+            .background(AnixColors.surface, in: Capsule())
+            .overlay(Capsule().strokeBorder(AnixColors.border, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(effectiveNote(release) != nil)
+    }
+
     /// Resumes right away if the user has started watching (local progress or the server's
     /// `lastViewEpisode`); otherwise opens `EpisodesView` at the voiceover step («Выберите вариант»).
     private func handleWatchButtonTap(_ release: Release) {
+        if release.watchAccess == .officialOnly {
+            navigator.push(.platforms(StreamingPlatformsRoute(release: release, platforms: viewModel.platforms)))
+            return
+        }
         if let local = viewModel.localProgress {
             Task {
                 do {
                     try await appState.resumeWatchProgress(local)
+                } catch is WatchRestrictedError {
+                    // Restricted while the page was open: show its new state.
+                    await viewModel.refresh()
                 } catch {
                     navigator.push(.episodes(EpisodesRouteContext(viewModel: viewModel, initialStep: .episodes)))
                 }
@@ -666,14 +687,15 @@ private struct ReleaseDetailScreen: View {
 
     // MARK: - Notice banner
 
+    /// The note of the title; for a restricted one the reason comes first.
     private func effectiveNote(_ release: Release) -> String? {
-        if let note = release.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
-            return note
+        let note = release.note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let reason = release.restrictionNote?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if release.watchAccess.isRestricted, !note.isEmpty, !reason.isEmpty, note != reason {
+            return "\(reason)<br><br>\(note)"
         }
-        if let rest = release.restrictionNote?.trimmingCharacters(in: .whitespacesAndNewlines), !rest.isEmpty {
-            return rest
-        }
-        return nil
+        if !note.isEmpty { return note }
+        return reason.isEmpty ? nil : reason
     }
 
     private static let noteAnchor = "release-note"

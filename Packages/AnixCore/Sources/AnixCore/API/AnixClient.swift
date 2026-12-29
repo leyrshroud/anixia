@@ -447,6 +447,16 @@ public actor AnixClient {
         )
     }
 
+    /// Licensed services showing the title, in the server's order.
+    public func streamingPlatforms(releaseId: Int) async throws -> [StreamingPlatform] {
+        let page: PageableResponse<StreamingPlatform> = try await sendRequest(
+            path: "/release/streaming/platform/\(releaseId)",
+            method: "GET",
+            includeToken: false
+        )
+        return page.content.filter { !$0.name.isEmpty && $0.link != nil }
+    }
+
     public func voteRelease(id: Int, vote: Int) async throws {
         let clamped = min(max(vote, 1), 5)
         let _: APIResponse = try await sendRequest(
