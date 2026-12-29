@@ -39,8 +39,17 @@ struct PlayerView: View {
         isScrubbing ? scrubTime : controller.currentTime
     }
 
+    /// Filling and stretching make sense only in landscape: held upright, the phone shows the whole picture.
+    private var appliedScale: VideoScaleMode {
+        isLandscape || !isPhone ? scaleMode : .fit
+    }
+
+    private var isPhone: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone
+    }
+
     private var showsControls: Bool {
-        isHUDVisible && !isLocked && !controller.isLoading && controller.errorMessage == nil
+        isHUDVisible && !isLocked && !controller.isLoading && controller.failure == nil
     }
 
     /// Keeps the controls inside the picture: a 16:9 video leaves black bars at the sides of a phone
@@ -50,7 +59,7 @@ struct PlayerView: View {
         let safeArea = proxy.safeAreaInsets
         let width = proxy.size.width + safeArea.leading + safeArea.trailing
         let height = proxy.size.height + safeArea.top + safeArea.bottom
-        guard width > height, scaleMode == .fit else { return margin }
+        guard width > height, appliedScale == .fit else { return margin }
         let bar = max(0, (width - height * controller.videoAspect) / 2)
         let inset = max(margin, bar + margin - min(safeArea.leading, safeArea.trailing))
         // A very narrow video must not squeeze the controls.
@@ -66,7 +75,7 @@ struct PlayerView: View {
                 AVPlayerContainerView(
                     player: controller.player,
                     enhancer: controller.enhancer,
-                    videoGravity: scaleMode.gravity,
+                    videoGravity: appliedScale.gravity,
                     pipTrigger: pipTrigger,
                     onPiPPossibleChange: { possible in controller.isPiPPossible = possible },
                     onPiPActiveChange: { active in controller.isPiPActive = active }
@@ -76,21 +85,21 @@ struct PlayerView: View {
                 gestureLayer
 
                 if let feedback = seekFeedback {
-                    seekFeedbackView(feedback, width: proxy.size.width)
+                    seekFeedbackView(feedback, sidePadding: isLandscape ? inset : 24)
                         .allowsHitTesting(false)
                         .transition(.opacity)
                 }
 
-                if controller.isLoading && controller.errorMessage == nil {
+                if controller.isLoading && controller.failure == nil {
                     loadingVeil(inset: inset)
                         .transition(.opacity)
                 } else {
-                    if controller.isBuffering && controller.errorMessage == nil {
+                    if controller.isBuffering && controller.failure == nil {
                         PlayerSpinnerRing(color: palette.accentSolid, track: palette.videoTrack)
                             .allowsHitTesting(false)
                     }
 
-                    if isHUDVisible && panel == nil && controller.errorMessage == nil {
+                    if isHUDVisible && panel == nil && controller.failure == nil {
                         Group {
                             if isLocked {
                                 lockedOverlay(inset: inset)
@@ -102,8 +111,8 @@ struct PlayerView: View {
                     }
                 }
 
-                if let error = controller.errorMessage {
-                    errorOverlay(error, inset: inset)
+                if let failure = controller.failure {
+                    errorOverlay(failure, inset: inset)
                 }
 
                 bottomArea(inset: inset)
@@ -127,12 +136,14 @@ struct PlayerView: View {
         .statusBarHidden(!isHUDVisible)
         .persistentSystemOverlays(isHUDVisible ? .automatic : .hidden)
         .animation(.easeInOut(duration: 0.25), value: isHUDVisible)
-        .animation(.easeInOut(duration: 0.25), value: scaleMode)
+        .animation(.easeInOut(duration: 0.25), value: appliedScale)
         .animation(.easeInOut(duration: 0.3), value: controller.isLoading)
         .animation(.easeInOut(duration: 0.2), value: controller.skipPrompt.segment)
         .animation(.easeInOut(duration: 0.2), value: controller.skipPrompt.showsWithoutControls)
         .animation(.spring(response: 0.35, dampingFraction: 0.9), value: panel)
         .animation(.easeInOut(duration: 0.2), value: isLocked)
+        .animation(.easeInOut(duration: 0.15), value: isScrubbing)
+        .animation(.easeInOut(duration: 0.15), value: seekFeedback != nil)
         .animation(.easeInOut(duration: 0.2), value: controller.autoNextCountdown)
         .onAppear {
             controller.start()
@@ -157,8 +168,8 @@ struct PlayerView: View {
         .onChange(of: controller.currentEpisodeIndex) { _ in
             showHUD()
         }
-        .onChange(of: controller.errorMessage) { message in
-            if message != nil {
+        .onChange(of: controller.failure) { failure in
+            if failure != nil {
                 isLocked = false
                 panel = nil
             }
@@ -256,21 +267,30 @@ struct PlayerView: View {
         if isHUDVisible { scheduleHide() }
     }
 
-    private func seekFeedbackView(_ feedback: SeekFeedback, width: CGFloat) -> some View {
-        HStack {
-            if feedback.forward { Spacer() }
-            VStack(spacing: 6) {
-                Image(systemName: feedback.forward ? "goforward" : "gobackward")
-                    .font(.system(size: 28, weight: .medium))
-                Text("\(feedback.forward ? "+" : "−")\(Int(feedback.seconds)) с")
-                    .font(.system(size: 14, weight: .medium).monospacedDigit())
-            }
-            .foregroundStyle(palette.onImage)
-            .frame(width: width * 0.32, height: 140)
-            .background(Capsule().fill(palette.imageVeil))
-            .padding(.horizontal, 24)
-            if !feedback.forward { Spacer() }
+    /// A small capsule by the edge of the picture: the jumped time and an arrow in its direction.
+    private func seekFeedbackView(_ feedback: SeekFeedback, sidePadding: CGFloat) -> some View {
+        HStack(spacing: 7) {
+            if !feedback.forward { seekArrow("chevron.left") }
+            Text(feedback.seconds < 60 ? "\(Int(feedback.seconds)) с" : AnixFormat.time(feedback.seconds))
+                .font(.system(size: 15, weight: .semibold).monospacedDigit())
+            if feedback.forward { seekArrow("chevron.right") }
         }
+        .foregroundStyle(palette.onImage)
+        .fixedSize()
+        .padding(.horizontal, 14)
+        .frame(height: 36)
+        .playerGlass(in: Capsule())
+        .padding(.horizontal, sidePadding)
+        .frame(maxWidth: .infinity, alignment: feedback.forward ? .trailing : .leading)
+    }
+
+    private func seekArrow(_ systemName: String) -> some View {
+        HStack(spacing: -1) {
+            Image(systemName: systemName)
+            Image(systemName: systemName)
+        }
+        .font(.system(size: 12, weight: .semibold))
+        .opacity(0.75)
     }
 
     // MARK: - HUD
@@ -288,8 +308,10 @@ struct PlayerView: View {
             }
             .padding(.horizontal, inset)
             .padding(.vertical, verticalPadding)
+            .opacity(isScrubbing ? 0 : 1)
 
             centerControls
+                .opacity(isScrubbing || seekFeedback != nil ? 0 : 1)
         }
     }
 
@@ -447,12 +469,6 @@ struct PlayerView: View {
                     controller.skipActiveSegment()
                 }
                 .transition(.opacity)
-            } else if showsControls, showsOpeningSkipButton {
-                skipButton(AnixFormat.time(Double(openingSkipSeconds)), systemImage: "forward.fill") {
-                    controller.seekBy(TimeInterval(openingSkipSeconds))
-                }
-                .accessibilityLabel("Перемотать опенинг на \(openingSkipSeconds) секунд")
-                .transition(.opacity)
             }
             if showsControls {
                 bottomBar
@@ -502,55 +518,128 @@ struct PlayerView: View {
                     isScrubbing: $isScrubbing,
                     onScrub: { time in
                         scrubTime = time
+                        controller.storyboard.show(at: time, duration: controller.duration)
                         showHUD(autoHide: false)
                     },
                     onCommit: { time in
-                        controller.seek(to: time)
+                        controller.seekByHand(to: time)
                         scheduleHide()
                     }
                 )
+                .overlay {
+                    if isScrubbing {
+                        ScrubPreview(
+                            storyboard: controller.storyboard,
+                            time: scrubTime,
+                            duration: controller.duration
+                        )
+                    }
+                }
                 timeLabel(controller.duration)
             }
 
-            HStack(spacing: 8) {
-                PlayerControlGroup {
-                    textButton(
-                        PlayerPanelView.rateTitle(controller.playbackRate),
-                        label: "Скорость воспроизведения"
-                    ) {
-                        showPanel(.speed)
+            buttonRow
+                .opacity(isScrubbing ? 0 : 1)
+        }
+    }
+
+    /// The jump over an unmarked opening stands in the row; on a narrow screen it moves above the seek bar.
+    @ViewBuilder
+    private var buttonRow: some View {
+        if let seconds = controller.rewindJump {
+            ViewThatFits(in: .horizontal) {
+                bottomButtons(jump: seconds)
+                bottomButtons(jump: nil)
+                    .overlay(alignment: .topTrailing) {
+                        rewindButton(seconds)
+                            .offset(y: -(PlayerControlMetrics.height + PlayerControlMetrics.scrubber + 12))
                     }
-                    if let quality = controller.selectedStream?.quality {
-                        textButton(
-                            quality.label,
-                            systemImage: controller.isEnhancementEnabled ? "wand.and.stars" : nil,
-                            label: "Качество"
-                        ) {
-                            showPanel(.quality)
-                        }
-                    }
+            }
+        } else {
+            bottomButtons(jump: nil)
+        }
+    }
+
+    private func rewindButton(_ seconds: Int) -> some View {
+        PlayerControlGroup {
+            Button {
+                Haptics.tap()
+                controller.seekBy(TimeInterval(seconds))
+                scheduleHide()
+            } label: {
+                HStack(spacing: 6) {
+                    Text(AnixFormat.time(Double(seconds)))
+                        .font(.system(size: 15, weight: .medium).monospacedDigit())
+                    Image(systemName: "forward.fill")
+                        .font(.system(size: 11, weight: .medium))
                 }
+                .foregroundStyle(palette.onImage)
+                .fixedSize()
+                .padding(.horizontal, 11)
+                .frame(height: PlayerControlMetrics.height)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Перемотать вперёд на \(seconds) с")
+        }
+    }
 
-                Spacer(minLength: 0)
-
-                PlayerControlGroup {
-                    hudButton(
-                        "rectangle.landscape.rotate",
-                        label: isLandscape ? "Портретная ориентация" : "Горизонтальная ориентация"
+    private func bottomButtons(jump: Int?) -> some View {
+        HStack(spacing: 0) {
+            PlayerControlGroup {
+                textButton(
+                    PlayerPanelView.rateTitle(controller.playbackRate),
+                    label: "Скорость воспроизведения"
+                ) {
+                    showPanel(.speed)
+                }
+                if let quality = controller.selectedStream?.quality {
+                    textButton(
+                        quality.label,
+                        systemImage: controller.isEnhancementEnabled ? "wand.and.stars" : nil,
+                        label: "Качество"
                     ) {
-                        rotate(toLandscape: !isLandscape)
-                    }
-                    if controller.isPiPPossible {
-                        hudButton(controller.isPiPActive ? "pip.exit" : "pip.enter", label: "Картинка в картинке") {
-                            pipTrigger.toggle()
-                        }
-                    }
-                    hudButton(scaleMode.next.icon, label: "Масштаб: \(scaleMode.title)") {
-                        scaleMode = scaleMode.next
-                        controller.notice = scaleMode.title
+                        showPanel(.quality)
                     }
                 }
             }
+
+            Spacer(minLength: 8)
+
+            if let jump {
+                rewindButton(jump)
+                    .padding(.trailing, 8)
+            }
+
+            PlayerControlGroup {
+                hudButton(
+                    "rectangle.landscape.rotate",
+                    label: isLandscape ? "Портретная ориентация" : "Горизонтальная ориентация"
+                ) {
+                    rotate(toLandscape: !isLandscape)
+                }
+                if controller.isPiPPossible {
+                    hudButton(controller.isPiPActive ? "pip.exit" : "pip.enter", label: "Картинка в картинке") {
+                        pipTrigger.toggle()
+                    }
+                }
+                hudButton(nextScale.icon, label: "Масштаб: \(appliedScale.title)") {
+                    changeScale()
+                }
+            }
+        }
+    }
+
+    /// Held upright, the button brings back the mode used last instead of going further.
+    private var nextScale: VideoScaleMode {
+        appliedScale == scaleMode ? scaleMode.next : scaleMode
+    }
+
+    private func changeScale() {
+        scaleMode = nextScale
+        controller.notice = scaleMode.title
+        if isPhone, !isLandscape {
+            rotate(toLandscape: true)
         }
     }
 
@@ -615,16 +704,7 @@ struct PlayerView: View {
         }
     }
 
-    // MARK: - Opening rewind
-
-    /// Not needed when the episode has marks: the skip button knows the exact place.
-    private var showsOpeningSkipButton: Bool {
-        openingSkipSeconds > 0 && controller.skipMarks == nil && controller.autoNextCountdown == nil
-    }
-
-    private var openingSkipSeconds: Int {
-        max(appState.settings.player.openingSkipSeconds, 0)
-    }
+    // MARK: - Buttons
 
     private func hudIcon(_ systemName: String, color: Color? = nil) -> some View {
         Image(systemName: systemName)
@@ -647,7 +727,7 @@ struct PlayerView: View {
     }
 
     private var visibleSkipSegment: SkipSegment? {
-        guard !isLocked, isHUDVisible || controller.skipPrompt.showsWithoutControls else { return nil }
+        guard !isLocked, !isScrubbing, isHUDVisible || controller.skipPrompt.showsWithoutControls else { return nil }
         return controller.skipPrompt.segment
     }
 
@@ -732,7 +812,7 @@ struct PlayerView: View {
         .buttonStyle(.plain)
     }
 
-    private func errorOverlay(_ message: String, inset: CGFloat) -> some View {
+    private func errorOverlay(_ failure: PlaybackFailure, inset: CGFloat) -> some View {
         ZStack {
             AsyncPosterImage(urlString: controller.context.release.image, showsPlaceholderIcon: false)
                 .blur(radius: 32)
@@ -747,11 +827,11 @@ struct PlayerView: View {
                     .foregroundStyle(palette.warningText)
                     .frame(width: 72, height: 72)
                     .background(Circle().fill(palette.coverButton))
-                Text("Не удалось воспроизвести серию")
+                Text(failure.title)
                     .font(.system(size: 22))
                     .foregroundStyle(palette.onImage)
                     .multilineTextAlignment(.center)
-                Text(message)
+                Text(failure.hint)
                     .font(.system(size: 14))
                     .foregroundStyle(palette.onImage.opacity(0.72))
                     .multilineTextAlignment(.center)
@@ -762,9 +842,7 @@ struct PlayerView: View {
                         close()
                     }
                     errorButton("Повторить", isPrimary: true) {
-                        let index = controller.currentEpisodeIndex
-                        let time = controller.currentTime
-                        Task { await controller.loadEpisode(at: index, resumeAt: time) }
+                        controller.retry()
                     }
                 }
                 .padding(.top, 8)
@@ -816,7 +894,7 @@ struct PlayerView: View {
         hideTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 3_500_000_000)
             guard !Task.isCancelled else { return }
-            guard controller.isPlaying, !isScrubbing, panel == nil, controller.errorMessage == nil else { return }
+            guard controller.isPlaying, !isScrubbing, panel == nil, controller.failure == nil else { return }
             isHUDVisible = false
         }
     }
@@ -854,6 +932,7 @@ private struct PlayerControlGroup<Content: View>: View {
 
 private enum PlayerControlMetrics {
     static let height: CGFloat = 44
+    static let scrubber: CGFloat = 40
 }
 
 // MARK: - Seek feedback model
@@ -861,6 +940,61 @@ private enum PlayerControlMetrics {
 private struct SeekFeedback: Equatable {
     let forward: Bool
     let seconds: Double
+}
+
+/// The picture under the finger and its time. Without pictures only the time is shown.
+private struct ScrubPreview: View {
+    @ObservedObject var storyboard: StoryboardPreview
+    let time: Double
+    let duration: Double
+
+    private let size = CGSize(width: 176, height: 99)
+    /// The time labels beside the bar leave this much room for the picture.
+    private let overhang: CGFloat = 40
+    private let lineHeight: CGFloat = 20
+
+    var body: some View {
+        GeometryReader { proxy in
+            let fraction = duration > 0 ? min(max(time / duration, 0), 1) : 0
+            let finger = proxy.size.width * CGFloat(fraction)
+            let width = storyboard.isAvailable ? size.width : 64
+            let reach = max(width / 2 - overhang, 0)
+            let center = min(max(finger, reach), max(proxy.size.width - reach, reach))
+            let height = storyboard.isAvailable ? size.height + 6 + lineHeight : lineHeight
+
+            VStack(spacing: 6) {
+                if storyboard.isAvailable {
+                    picture
+                }
+                Text(AnixFormat.time(time))
+                    .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.6), radius: 3)
+                    .fixedSize()
+                    .frame(height: lineHeight)
+            }
+            .frame(width: width, height: height)
+            .offset(x: center - width / 2, y: -height)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var picture: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        return ZStack {
+            Color.black.opacity(0.6)
+            if let image = storyboard.image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .clipShape(shape)
+        .overlay(shape.stroke(.white.opacity(0.85), lineWidth: 1))
+        .shadow(color: .black.opacity(0.45), radius: 10, y: 4)
+    }
 }
 
 // MARK: - Spinner

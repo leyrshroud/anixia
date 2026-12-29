@@ -6,7 +6,8 @@ public enum AnixError: Error, LocalizedError, Equatable, Sendable {
     case httpError(statusCode: Int, message: String)
     case apiError(code: Int, path: String, message: String)
     case decodingError(String)
-    case networkError(String)
+    /// `code` is an `NSURLErrorDomain` code when the system gave one.
+    case networkError(String, code: Int? = nil)
     case resolverError(String)
 
     public var errorDescription: String? {
@@ -21,15 +22,27 @@ public enum AnixError: Error, LocalizedError, Equatable, Sendable {
             return message.isEmpty ? "Ошибка API (код \(code))" : message
         case .decodingError(let details):
             return "Ошибка разбора ответа: \(details)"
-        case .networkError(let details):
+        case .networkError(let details, _):
             return "Ошибка сети: \(details)"
         case .resolverError(let details):
             return details
         }
     }
 
+    /// The server knows no such title: it was deleted or hidden.
+    public var isReleaseNotFound: Bool {
+        guard case .apiError(let code, let path, _) = self else { return false }
+        return code == 2 && Self.isReleasePage(path)
+    }
+
+    private static func isReleasePage(_ path: String) -> Bool {
+        path.range(of: #"^/release/\d+$"#, options: .regularExpression) != nil
+    }
+
     public static func message(forCode code: Int, path: String) -> String {
-        if path.contains("/auth/signIn") {
+        if isReleasePage(path) {
+            if code == 2 { return "Тайтл не найден. Возможно, он был удалён и больше недоступен" }
+        } else if path.contains("/auth/signIn") {
             switch code {
             case 2: return "Неверный логин"
             case 3: return "Неверный пароль"

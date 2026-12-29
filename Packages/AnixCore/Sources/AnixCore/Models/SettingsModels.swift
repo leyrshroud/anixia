@@ -81,8 +81,10 @@ public enum PreferredQuality: Int, CaseIterable, Codable, Sendable, Identifiable
 }
 
 public struct PlayerSettings: Codable, Equatable, Sendable {
-    /// Allowed values for the «skip opening» jump, seconds. `0` hides the button.
-    public static let openingSkipPresets: [Int] = [0, 60, 75, 80, 85, 90, 100, 120]
+    /// The jump length is picked for each episode.
+    public static let automaticRewind = -1
+    /// Choices for `rewindSeconds`; `0` hides the button.
+    public static let rewindPresets: [Int] = [automaticRewind, 0, 30, 45, 60, 75, 80, 85, 90, 100, 120, 150, 180]
 
     public var preferredQuality: PreferredQuality
     public var autoPlayNext: Bool
@@ -91,7 +93,8 @@ public struct PlayerSettings: Codable, Equatable, Sendable {
     public var skipForwardSeconds: Int
     public var playbackSpeed: Double
     public var rememberSelection: Bool
-    public var openingSkipSeconds: Int
+    /// Jump over an opening or an ending without marks: seconds, `automaticRewind` or `0`.
+    public var rewindSeconds: Int
     public var startInLandscape: Bool
     /// «Улучшение»: sharpens the picture on the fly (Anime4K).
     public var videoEnhancement: Bool
@@ -104,7 +107,7 @@ public struct PlayerSettings: Codable, Equatable, Sendable {
         skipForwardSeconds: Int = 10,
         playbackSpeed: Double = 1.0,
         rememberSelection: Bool = true,
-        openingSkipSeconds: Int = 85,
+        rewindSeconds: Int = PlayerSettings.automaticRewind,
         startInLandscape: Bool = false,
         videoEnhancement: Bool = false
     ) {
@@ -115,15 +118,28 @@ public struct PlayerSettings: Codable, Equatable, Sendable {
         self.skipForwardSeconds = skipForwardSeconds
         self.playbackSpeed = playbackSpeed
         self.rememberSelection = rememberSelection
-        self.openingSkipSeconds = openingSkipSeconds
+        self.rewindSeconds = rewindSeconds
         self.startInLandscape = startInLandscape
         self.videoEnhancement = videoEnhancement
     }
 
     enum CodingKeys: String, CodingKey {
         case preferredQuality, autoPlayNext, autoSkipOpening, skipForwardSeconds
-        case playbackSpeed, rememberSelection, openingSkipSeconds, startInLandscape
+        case playbackSpeed, rememberSelection, rewindSeconds, startInLandscape
         case autoSkipEnding, videoEnhancement
+    }
+
+    private enum LegacyKeys: String, CodingKey {
+        case openingSkipSeconds
+    }
+
+    /// Up to 11.2 the jump had a fixed length, 85 seconds unless changed.
+    private static func rewindSeconds(legacy: Int) -> Int {
+        legacy == 85 ? automaticRewind : normalizedRewind(legacy)
+    }
+
+    private static func normalizedRewind(_ seconds: Int) -> Int {
+        seconds > 0 ? min(max(seconds, 30), 180) : max(seconds, automaticRewind)
     }
 
     /// Every field falls back to its default, so adding new settings never resets the old ones.
@@ -136,7 +152,14 @@ public struct PlayerSettings: Codable, Equatable, Sendable {
         skipForwardSeconds = (try? c.decode(Int.self, forKey: .skipForwardSeconds)) ?? d.skipForwardSeconds
         playbackSpeed = (try? c.decode(Double.self, forKey: .playbackSpeed)) ?? d.playbackSpeed
         rememberSelection = (try? c.decode(Bool.self, forKey: .rememberSelection)) ?? d.rememberSelection
-        openingSkipSeconds = max((try? c.decode(Int.self, forKey: .openingSkipSeconds)) ?? d.openingSkipSeconds, 0)
+        if let seconds = try? c.decode(Int.self, forKey: .rewindSeconds) {
+            rewindSeconds = Self.normalizedRewind(seconds)
+        } else if let old = try? decoder.container(keyedBy: LegacyKeys.self),
+                  let seconds = try? old.decode(Int.self, forKey: .openingSkipSeconds) {
+            rewindSeconds = Self.rewindSeconds(legacy: seconds)
+        } else {
+            rewindSeconds = d.rewindSeconds
+        }
         startInLandscape = (try? c.decode(Bool.self, forKey: .startInLandscape)) ?? d.startInLandscape
         autoSkipEnding = (try? c.decode(Bool.self, forKey: .autoSkipEnding)) ?? d.autoSkipEnding
         videoEnhancement = (try? c.decode(Bool.self, forKey: .videoEnhancement)) ?? d.videoEnhancement

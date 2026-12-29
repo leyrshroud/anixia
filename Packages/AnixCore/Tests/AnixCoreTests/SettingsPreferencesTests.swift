@@ -120,7 +120,7 @@ final class SettingsPreferencesTests: XCTestCase {
         XCTAssertTrue(settings.player.autoSkipOpening)
         XCTAssertEqual(settings.player.skipForwardSeconds, 15)
         XCTAssertEqual(settings.player.playbackSpeed, 1.5)
-        XCTAssertEqual(settings.player.openingSkipSeconds, 85)
+        XCTAssertEqual(settings.player.rewindSeconds, PlayerSettings.automaticRewind)
         XCTAssertFalse(settings.player.startInLandscape)
         XCTAssertEqual(settings.appearance, AppearanceSettings())
         XCTAssertTrue(settings.appearance.showContinueWatching)

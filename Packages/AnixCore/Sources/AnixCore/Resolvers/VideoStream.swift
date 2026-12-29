@@ -24,16 +24,40 @@ public enum SkipSegmentKind: String, Codable, Equatable, Hashable, Sendable {
     }
 }
 
+/// Whether a segment may be skipped without a press.
+public enum AutoSkipRule: String, Codable, Hashable, Sendable {
+    case never
+    /// As the user has chosen in the settings.
+    case setting
+    case always
+}
+
 /// A part of an episode that can be skipped: opening, ending or something else.
 public struct SkipSegment: Codable, Equatable, Sendable {
     public let kind: SkipSegmentKind
     public let range: SkipRange
     public let title: String?
+    public let autoSkip: AutoSkipRule
 
-    public init(kind: SkipSegmentKind, range: SkipRange, title: String? = nil) {
+    /// Without an explicit rule only openings and endings follow the settings.
+    public init(kind: SkipSegmentKind, range: SkipRange, title: String? = nil, autoSkip: AutoSkipRule? = nil) {
         self.kind = kind
         self.range = range
         self.title = title
+        self.autoSkip = autoSkip ?? (kind == .other ? .never : .setting)
+    }
+
+    public func isSkippedAutomatically(_ settings: PlayerSettings) -> Bool {
+        switch autoSkip {
+        case .never: return false
+        case .always: return true
+        case .setting:
+            switch kind {
+            case .opening: return settings.autoSkipOpening
+            case .ending: return settings.autoSkipEnding
+            case .other: return settings.autoSkipOpening && settings.autoSkipEnding
+            }
+        }
     }
 }
 
@@ -65,7 +89,7 @@ public struct SkipMarks: Codable, Equatable, Sendable {
             let end = duration > 0 ? min(segment.range.end, duration - 1) : segment.range.end
             let range = SkipRange(start: segment.range.start, end: end)
             if range.contains(time) {
-                return SkipSegment(kind: segment.kind, range: range, title: segment.title)
+                return SkipSegment(kind: segment.kind, range: range, title: segment.title, autoSkip: segment.autoSkip)
             }
         }
         return nil
@@ -150,5 +174,21 @@ public struct ResolvedPlayback: Codable, Equatable, Sendable {
             return closest
         }
         return streams.first
+    }
+
+    /// The same quality among freshly resolved links, or the closest one below it.
+    public func stream(matching quality: StreamQuality) -> ResolvedStream? {
+        if let exact = streams.first(where: { $0.quality.height == quality.height }) { return exact }
+        guard let height = quality.height else { return streams.first }
+        return Self.lowerStream(than: StreamQuality(height: height), in: streams) ?? streams.last
+    }
+
+    /// The next quality down, `nil` when there is nothing lower.
+    public static func lowerStream(than quality: StreamQuality, in streams: [ResolvedStream]) -> ResolvedStream? {
+        // An adaptive stream has no height of its own: fall back to a modest fixed quality.
+        let limit = quality.height ?? 481
+        return streams
+            .filter { ($0.quality.height ?? 0) > 0 && ($0.quality.height ?? 0) < limit }
+            .max { $0.quality < $1.quality }
     }
 }

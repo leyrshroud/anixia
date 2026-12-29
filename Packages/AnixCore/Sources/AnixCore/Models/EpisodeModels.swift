@@ -101,17 +101,27 @@ public struct EpisodeSegment: Codable, Hashable, Sendable {
     public let end: Int
     public let title: String?
     public let isSkippable: Bool
+    /// `nil` when the server sent nothing or something unknown.
+    public let autoSkip: AutoSkipRule?
 
-    public init(start: Int, end: Int, title: String? = nil, isSkippable: Bool = true) {
+    public init(
+        start: Int,
+        end: Int,
+        title: String? = nil,
+        isSkippable: Bool = true,
+        autoSkip: AutoSkipRule? = nil
+    ) {
         self.start = start
         self.end = end
         self.title = title
         self.isSkippable = isSkippable
+        self.autoSkip = autoSkip
     }
 
     enum CodingKeys: String, CodingKey {
         case start, end, title
         case isSkippable = "is_skippable"
+        case autoSkip = "auto_skip"
     }
 
     public init(from decoder: Decoder) throws {
@@ -120,6 +130,7 @@ public struct EpisodeSegment: Codable, Hashable, Sendable {
         end = c.decodeLossyInt(forKey: .end)
         title = try? c.decodeIfPresent(String.self, forKey: .title)
         isSkippable = (try? c.decode(Bool.self, forKey: .isSkippable)) ?? true
+        autoSkip = try? c.decode(AutoSkipRule.self, forKey: .autoSkip)
     }
 }
 
@@ -181,7 +192,8 @@ public struct Episode: Codable, Identifiable, Hashable, Sendable {
             return SkipSegment(
                 kind: SkipSegmentKind(key: key),
                 range: SkipRange(start: TimeInterval(segment.start), end: TimeInterval(segment.end)),
-                title: title.isEmpty ? nil : title
+                title: title.isEmpty ? nil : title,
+                autoSkip: segment.autoSkip
             )
         })
         return marks.isEmpty ? nil : marks

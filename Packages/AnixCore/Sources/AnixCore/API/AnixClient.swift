@@ -497,6 +497,16 @@ public actor AnixClient {
         return res.episodes
     }
 
+    /// Preview frames for the seek bar, `nil` when the episode has none.
+    public func storyboard(releaseId: Int, sourceId: Int, position: Int) async throws -> Storyboard? {
+        let res: StoryboardResponse = try await sendRequest(
+            path: "/episode/storyboard/\(releaseId)/\(sourceId)/\(position)",
+            method: "GET",
+            includeToken: false
+        )
+        return res.storyboard
+    }
+
     public func markEpisodeWatched(releaseId: Int, sourceId: Int, position: Int) async throws {
         let _: APIResponse = try await sendRequest(
             path: "/episode/watch/\(releaseId)/\(sourceId)/\(position)",

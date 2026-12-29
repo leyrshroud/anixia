@@ -31,7 +31,7 @@ public struct KodikResolver: Sendable {
         ))
         guard (200...299).contains(pageResponse.statusCode),
               let html = String(data: pageResponse.body, encoding: .utf8), !html.isEmpty else {
-            throw AnixError.resolverError("Страница плеера Kodik недоступна (\(pageResponse.statusCode))")
+            throw AnixError.httpError(statusCode: pageResponse.statusCode, message: "страница плеера Kodik")
         }
 
         let extracted = extractMeta(from: html, fallbackURL: pageResponse.url)
@@ -48,9 +48,15 @@ public struct KodikResolver: Sendable {
 
         // Try default /ftor first; if it fails or returns empty links, try discovering endpoint from JS bundle.
         var bodyData: Data?
-        if let ftorData = try? await fetchFtor(path: Self.defaultEndpointPath, params: params, referer: pageResponse.url),
-           hasValidLinks(ftorData) {
-            bodyData = ftorData
+        var connectionError: Error?
+        do {
+            let ftorData = try await fetchFtor(path: Self.defaultEndpointPath, params: params, referer: pageResponse.url)
+            if hasValidLinks(ftorData) { bodyData = ftorData }
+        } catch AnixError.networkError(let details, let code) {
+            connectionError = AnixError.networkError(details, code: code)
+        } catch {}
+        if bodyData != nil {
+            // The default endpoint has answered.
         } else if let discovered = try? await discoverEndpointPath(from: html, pageURL: pageResponse.url),
                   let retryData = try? await fetchFtor(path: discovered, params: params, referer: pageResponse.url),
                   hasValidLinks(retryData) {
@@ -58,7 +64,7 @@ public struct KodikResolver: Sendable {
         }
 
         guard let finalData = bodyData else {
-            throw AnixError.resolverError("Kodik не вернул ссылки на видео")
+            throw connectionError ?? AnixError.resolverError("Kodik не вернул ссылки на видео")
         }
 
         let streams = try decodeStreams(from: finalData, baseURL: pageResponse.url)

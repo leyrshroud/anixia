@@ -324,7 +324,7 @@ private struct PlayerEpisodeList: View {
                         let isCurrent = index == controller.currentEpisodeIndex
                         PlayerPanelRow(title: episode.displayName, isSelected: isCurrent, showsDivider: index > 0) {
                             onClose()
-                            guard !isCurrent || controller.errorMessage != nil else { return }
+                            guard !isCurrent || controller.failure != nil else { return }
                             Task { await controller.loadEpisode(at: index, resumeAt: 0) }
                         } trailing: {
                             if isCurrent {

@@ -75,7 +75,10 @@ public final class URLSessionHTTPTransport: HTTPTransport, @unchecked Sendable {
         return try await withCheckedThrowingContinuation { continuation in
             let task = session.dataTask(with: urlRequest) { data, response, error in
                 if let error {
-                    continuation.resume(throwing: AnixError.networkError(error.localizedDescription))
+                    continuation.resume(throwing: AnixError.networkError(
+                        error.localizedDescription,
+                        code: (error as NSError).code
+                    ))
                     return
                 }
                 guard let httpResponse = response as? HTTPURLResponse else {

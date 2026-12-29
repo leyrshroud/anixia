@@ -80,11 +80,11 @@ struct PlaybackSettingsView: View {
             ) {
                 SettingsMenuRow(
                     icon: "goforward.plus",
-                    title: "Опенинг",
-                    options: PlayerSettings.openingSkipPresets.map {
-                        SettingsOption(value: $0, title: Self.openingTitle($0))
+                    title: "Опенинг и эндинг",
+                    options: PlayerSettings.rewindPresets.map {
+                        SettingsOption(value: $0, title: Self.rewindTitle($0))
                     },
-                    selection: appState.settingBinding(\.player.openingSkipSeconds)
+                    selection: appState.settingBinding(\.player.rewindSeconds)
                 )
                 SettingsDivider()
                 SettingsMenuRow(
@@ -129,7 +129,8 @@ struct PlaybackSettingsView: View {
         .anixToast($toast)
     }
 
-    static func openingTitle(_ seconds: Int) -> String {
+    static func rewindTitle(_ seconds: Int) -> String {
+        if seconds == PlayerSettings.automaticRewind { return "Авто" }
         guard seconds > 0 else { return "Выключена" }
         let minutes = seconds / 60
         let rest = seconds % 60
