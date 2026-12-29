@@ -7,6 +7,7 @@ import AnixCore
 /// and every global sheet / full-screen cover.
 struct RootTabView: View {
     @EnvironmentObject private var appState: AppState
+    @ObservedObject private var bellNotifier = BellNotifier.shared
 
     @State private var homePath = NavigationPath()
     @State private var discoverPath = NavigationPath()
@@ -90,6 +91,10 @@ struct RootTabView: View {
         .onAppear {
             configureSystemBars()
             consumeDeepLink(appState.deepLinkReleaseId)
+            openNotification(bellNotifier.openedTarget)
+        }
+        .onChange(of: bellNotifier.openedTarget) { target in
+            openNotification(target)
         }
         .task {
             // `config/toggles` once per launch: winter look switch and the first announcements.
@@ -112,7 +117,10 @@ struct RootTabView: View {
             if shown { CrashReporter.breadcrumb("Открыты настройки") }
         }
         .onChange(of: appState.isAuthenticated) { _ in
-            Task { await appState.refreshNotificationCount() }
+            Task {
+                await appState.refreshNotificationCount()
+                await bellNotifier.appBecameActive()
+            }
         }
         // Global sheets
         .sheet(isPresented: $appState.showSearchModal) {
@@ -185,6 +193,31 @@ struct RootTabView: View {
         case .feed: feedPath.append(route)
         }
         appState.deepLinkReleaseId = nil
+    }
+
+    /// A tap in Notification Center: the release opens over everything else, the rest leads to the bell.
+    private func openNotification(_ target: BellNotifier.Target?) {
+        guard let target else { return }
+        bellNotifier.openedTarget = nil
+        let isPlaying = appState.activePlayerSession != nil
+        if target == .bell, appState.showNotificationsSheet, !isPlaying { return }
+        let wasCovered = isRootSheetPresented || isPlaying
+        // Otherwise the player would stay on top; it remembers where it stopped.
+        appState.activePlayerSession = nil
+        appState.showSearchModal = false
+        appState.showNotificationsSheet = false
+        appState.showSettingsSheet = false
+        appState.showProfileSheet = false
+        switch target {
+        case .release(let id):
+            appState.deepLinkReleaseId = id
+        case .bell:
+            Task {
+                // One sheet has to be gone before the next can appear.
+                if wasCovered { try? await Task.sleep(nanoseconds: 600_000_000) }
+                appState.showNotificationsSheet = true
+            }
+        }
     }
 
     /// Native bars are hidden everywhere; keep their appearance dark anyway so

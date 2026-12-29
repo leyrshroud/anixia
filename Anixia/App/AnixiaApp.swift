@@ -6,10 +6,12 @@ import AnixCore
 struct AnixiaApp: App {
     @StateObject private var appState = AppState()
     @StateObject private var crashReporter = CrashReporter.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         // First thing on launch: collect a report from a previous crash, start the new journal.
         CrashReporter.shared.install()
+        BellNotifier.shared.install()
     }
 
     var body: some Scene {
@@ -31,6 +33,13 @@ struct AnixiaApp: App {
                         DeepLinkRouter.handle(url, appState: appState)
                     }
                 }
+                .onChange(of: scenePhase) { phase in
+                    guard phase == .active else { return }
+                    Task { await appState.refreshNotificationCount() }
+                }
+        }
+        .backgroundTask(.appRefresh(BellNotifier.taskIdentifier)) {
+            await BellNotifier.shared.runInBackground()
         }
     }
 }

@@ -180,6 +180,7 @@ public final class AppState: ObservableObject {
         currentProfile = nil
         isAuthenticated = false
         unreadNotificationsCount = 0
+        BellNotifier.shared.clearDelivered()
     }
 
     public func refreshProfile(id: Int? = nil) async {
@@ -325,6 +326,7 @@ public final class AppState: ObservableObject {
         guard isAuthenticated else { return }
         try? await client.markNotificationsRead()
         unreadNotificationsCount = 0
+        BellNotifier.shared.clearDelivered()
     }
 
     // MARK: - Settings & Custom Home Tab
