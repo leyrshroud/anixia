@@ -120,7 +120,11 @@ struct ListsView: View {
         .onChange(of: appState.isAuthenticated) { _ in
             viewModel.resetAll()
         }
-        .onAppear { syncHistory(appState.historyRevision) }
+        .onAppear {
+            syncHistory(appState.historyRevision)
+            appState.bookmarkLookup = { [weak viewModel] id in viewModel?.place(of: id) }
+        }
+        .onReceive(appState.bookmarkRemoved) { viewModel.drop(releaseId: $0) }
         .onChange(of: appState.historyRevision) { syncHistory($0) }
         .anixToast($toast)
     }

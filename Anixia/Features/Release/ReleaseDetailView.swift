@@ -50,7 +50,18 @@ private struct ReleaseDetailScreen: View {
         ZStack(alignment: .top) {
             AnixColors.background.ignoresSafeArea()
 
-            if let release = viewModel.release {
+            if viewModel.isUnavailable {
+                ReleaseUnavailableView(
+                    showsRemoveButton: viewModel.canRemoveFromBookmarks,
+                    isRemoving: viewModel.isUpdatingBookmark,
+                    onBack: { dismiss() },
+                    onRemove: {
+                        Task {
+                            if await viewModel.removeFromBookmarks() { dismiss() }
+                        }
+                    }
+                )
+            } else if let release = viewModel.release {
                 ScrollViewReader { scroller in
                     ScrollView {
                         VStack(spacing: 0) {
@@ -111,7 +122,9 @@ private struct ReleaseDetailScreen: View {
                 loadingSkeleton
             }
 
-            floatingTopBar
+            if !viewModel.isUnavailable {
+                floatingTopBar
+            }
         }
         .sheet(isPresented: $showBookmarkSheet) {
             BookmarkPickerSheet(

@@ -10,6 +10,8 @@ final class ReleaseDetailViewModel: ObservableObject {
     @Published private(set) var release: Release?
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
+    /// The title was deleted or hidden, so there is nothing to show.
+    @Published private(set) var isUnavailable = false
 
     // Episodes pipeline
     @Published private(set) var voiceovers: [Voiceover] = []
@@ -135,13 +137,61 @@ final class ReleaseDetailViewModel: ObservableObject {
             let loaded = try await client.release(id: releaseId, extendedMode: true, details: true)
             apply(loaded)
             isLoading = false
+            guard !isUnavailable else { return }
             async let voiceoversTask: Void = loadVoiceovers()
             async let commentsTask: Void = loadPreviewComments()
             async let videosTask: Void = loadVideos()
             _ = await (voiceoversTask, commentsTask, videosTask)
         } catch {
-            errorMessage = error.localizedDescription
+            show(error)
             isLoading = false
+        }
+    }
+
+    private func show(_ error: Error) {
+        if (error as? AnixError)?.isReleaseNotFound == true {
+            markUnavailable()
+        } else if release == nil {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func markUnavailable() {
+        isUnavailable = true
+        errorMessage = nil
+        if isAuthenticated, bookmark == nil, !isFavorite, let place = appState?.bookmarkLookup?(releaseId) {
+            bookmark = place.list
+            isFavorite = place.isFavorite
+        }
+    }
+
+    // MARK: - Unavailable title
+
+    var canRemoveFromBookmarks: Bool {
+        isAuthenticated && (bookmark != nil || isFavorite)
+    }
+
+    /// Takes the title out of its list and the favourites.
+    func removeFromBookmarks() async -> Bool {
+        guard requireAuth(), let client, !isUpdatingBookmark else { return false }
+        isUpdatingBookmark = true
+        defer { isUpdatingBookmark = false }
+        do {
+            if let list = bookmark {
+                try await client.removeFromBookmarkList(releaseId: releaseId, status: list)
+                bookmark = nil
+            }
+            if isFavorite {
+                try await client.removeFavorite(releaseId: releaseId)
+                isFavorite = false
+            }
+            appState?.bookmarkRemoved.send(releaseId)
+            Haptics.success()
+            return true
+        } catch {
+            actionError = error.localizedDescription
+            Haptics.error()
+            return false
         }
     }
 
@@ -152,8 +202,9 @@ final class ReleaseDetailViewModel: ObservableObject {
             apply(loaded)
             errorMessage = nil
         } catch {
-            if release == nil { errorMessage = error.localizedDescription }
+            show(error)
         }
+        guard !isUnavailable else { return }
         if let voiceover = selectedVoiceover, let source = selectedSource {
             await loadEpisodes(voiceover: voiceover, source: source)
         } else {
@@ -215,6 +266,7 @@ final class ReleaseDetailViewModel: ObservableObject {
 
     private func apply(_ loaded: Release) {
         release = loaded
+        isUnavailable = loaded.isDeleted
         bookmark = loaded.bookmarkType
         isFavorite = loaded.isFavorite
         favoriteCount = loaded.favoriteCount

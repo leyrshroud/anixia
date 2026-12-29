@@ -202,6 +202,30 @@ final class ListsViewModel: ObservableObject {
         }
     }
 
+    /// Where the title is kept, judging by the cards already loaded.
+    func place(of releaseId: Int) -> BookmarkPlace? {
+        var place = BookmarkPlace()
+        for (tab, list) in paginators {
+            guard let item = list.items.first(where: { $0.id == releaseId }) else { continue }
+            place.list = tab.bookmarkType ?? place.list ?? item.bookmarkType
+            place.isFavorite = place.isFavorite || tab == .favorites || item.isFavorite
+        }
+        return place == BookmarkPlace() ? nil : place
+    }
+
+    /// The title has been taken out of the bookmarks on its own page.
+    func drop(releaseId: Int) {
+        for (tab, list) in paginators {
+            guard var item = list.items.first(where: { $0.id == releaseId }) else { continue }
+            if tab != .history {
+                list.remove(id: releaseId)
+            } else {
+                item.profileListStatus = 0
+                list.replace(item)
+            }
+        }
+    }
+
     /// Reloads an already opened history after something was watched. The old cards stay
     /// on screen until the new ones arrive.
     func syncHistory(revision: Int, client: AnixClient) async {

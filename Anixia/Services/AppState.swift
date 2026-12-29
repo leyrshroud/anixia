@@ -65,6 +65,12 @@ public struct PlayerLaunchContext: Identifiable, Sendable {
     }
 }
 
+/// Where a title is kept in the account's bookmarks.
+struct BookmarkPlace: Equatable {
+    var list: BookmarkType?
+    var isFavorite = false
+}
+
 struct WatchedEpisode {
     let releaseId: Int
     let sourceId: Int
@@ -104,6 +110,10 @@ public final class AppState: ObservableObject {
     @Published public var showProfileSheet: Bool = false
     /// Fires when the player counts an episode as watched.
     let episodeWatched = PassthroughSubject<WatchedEpisode, Never>()
+    /// Asks the bookmarks tab where a title is kept, when the server no longer tells.
+    var bookmarkLookup: ((Int) -> BookmarkPlace?)?
+    /// Fires when a title is taken out of the bookmarks from its own page.
+    let bookmarkRemoved = PassthroughSubject<Int, Never>()
     /// Grows whenever an episode is added to the account's history.
     @Published public var historyRevision = 0
     /// The episode «Продолжить просмотр» offers, if any.
